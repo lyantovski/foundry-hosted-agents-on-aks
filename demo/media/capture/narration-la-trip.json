@@ -1,0 +1,138 @@
+[
+  {
+    "id": "intro",
+    "title": "Travel Concierge on your AKS cluster",
+    "body": "A team of Microsoft Foundry hosted agents, running on our own AKS cluster.",
+    "speech": "Hi! Today we're going to plan a real trip, with a team of AI agents that live on our own Kubernetes cluster. This is the Travel Concierge dashboard. It runs right inside A K S, and at the moment, everything is quiet."
+  },
+  {
+    "id": "zero-pods",
+    "title": "Nothing running yet",
+    "body": "One system node, one Kata-isolated sandbox node, and zero agent sandbox pods.",
+    "speech": "Here's the cluster. One system node, one sandbox node with Kata virtual machine isolation, and zero agent sandboxes. Nothing runs until somebody actually asks for something."
+  },
+  {
+    "id": "prompt",
+    "title": "A real request",
+    "body": "Los Angeles, February 17 to 22: must-see places, a little shopping, and a basketball game if there is one.",
+    "speech": "So, let's ask. I'm heading to Los Angeles from February seventeenth to the twenty-second. I want the must-see places, a little bit of shopping, and, if there's one on, a basketball game."
+  },
+  {
+    "id": "cold-start",
+    "title": "Cold start",
+    "body": "Foundry creates a session for the concierge and schedules a new sandbox on our AKS node.",
+    "speech": "The request goes to Microsoft Foundry. Foundry creates a new session for the travel concierge, and schedules a brand new sandbox for it, on our own A K S node."
+  },
+  {
+    "id": "watch",
+    "title": "Watch it live",
+    "body": "The Cluster tab refreshes as Foundry schedules the sandboxes.",
+    "speech": "Let's watch it happen, live, on the cluster."
+  },
+  {
+    "id": "concierge-pod",
+    "title": "The concierge's sandbox",
+    "body": "travel-concierge now has its own sandbox pod, isolated in a lightweight VM.",
+    "speech": "There it is! The concierge's sandbox, isolated in its own lightweight virtual machine."
+  },
+  {
+    "id": "specialist-pods",
+    "title": "Delegating to specialists",
+    "body": "Each specialist is a separate hosted agent, with its own identity and its own sandbox.",
+    "speech": "And now the concierge is delegating. The city guide, the itinerary planner, and the budget advisor are each separate hosted agents, with their own identity, and their own sandbox."
+  },
+  {
+    "id": "all-pods",
+    "title": "Four agents, four sandboxes",
+    "body": "All scheduled by Foundry onto our sandbox node.",
+    "speech": "Four agents, four sandboxes, all scheduled by Foundry onto our cluster. While they work, let's jump back to the chat."
+  },
+  {
+    "id": "reply",
+    "title": "The plan is in",
+    "body": "The concierge merged the specialists' answers into one plan.",
+    "speech": "And here's the plan! The concierge pulled everything the specialists said together, into one trip."
+  },
+  {
+    "id": "reply-meta",
+    "title": "How it ran",
+    "body": "Cold start, sandbox setup time, tokens, and the specialists consulted.",
+    "speech": "At the bottom, the details: a cold start, under seven seconds to set up the sandbox, and all three specialists consulted. The budget advisor even priced out the whole trip.",
+    "holdMs": 9000
+  },
+  {
+    "id": "reply-scroll",
+    "title": "Day by day",
+    "body": "Must-see sights and some shopping, planned around the dates.",
+    "speech": "Let's scroll through it. The city guide picked the must-sees: Griffith Observatory, the Getty, Santa Monica Pier, and The Broad. And for a little shopping: The Grove, Melrose Avenue, and Rodeo Drive... although that one's probably window-shopping.",
+    "holdMs": 16000
+  },
+  {
+    "id": "reply-game",
+    "title": "And the game",
+    "body": "The basketball part of the plan.",
+    "speech": "And the basketball? It got its own section. The itinerary planner saved the evening of the twenty-first for a Lakers or Clippers home game, and since the agents can't see live schedules, it reminds us to confirm the game before buying tickets.",
+    "holdMs": 10000
+  },
+  {
+    "id": "overview",
+    "title": "Overview",
+    "body": "Active sessions and running sandboxes for every agent.",
+    "speech": "Over on the overview, the picture matches: four active sessions, and a running sandbox for every agent in the team."
+  },
+  {
+    "id": "agents",
+    "title": "Agents",
+    "body": "Each agent's version, active session and sandbox pod.",
+    "speech": "And the agents tab shows each agent's version, its live session, and its sandbox."
+  },
+  {
+    "id": "foundry-list",
+    "title": "The same agents in Microsoft Foundry",
+    "body": "Foundry defines and manages the agents; the compute is our AKS cluster.",
+    "speech": "Now let's see the same thing from Microsoft Foundry. Here are our four hosted agents, all running. Foundry defines and manages them, but the compute underneath is our cluster."
+  },
+  {
+    "id": "foundry-agent",
+    "title": "travel-concierge",
+    "body": "The concierge's page in the Foundry portal.",
+    "speech": "Let's open the travel concierge, and look at its traces."
+  },
+  {
+    "id": "foundry-traces",
+    "title": "Traces",
+    "body": "Every request is traced end to end.",
+    "speech": "Here's the request we just sent, with its duration and token counts."
+  },
+  {
+    "id": "trace-detail",
+    "title": "The full trace",
+    "body": "Model calls and tool calls to each specialist agent, end to end.",
+    "speech": "This is the full trace, end to end. The concierge asks the model, which decides to call the city guide. Then the itinerary planner. Then the budget advisor. Each of those tool calls is a request to another hosted agent, around ten seconds apiece. Four model calls, three tool calls, and about forty-two seconds in total.",
+    "holdMs": 16000
+  },
+  {
+    "id": "foundry-session",
+    "title": "Session view",
+    "body": "The live session behind the request.",
+    "speech": "And the session view shows the live session behind it. It's the same session we watched start up on the cluster."
+  },
+  {
+    "id": "back",
+    "title": "Back to the dashboard",
+    "body": "Free the sandboxes when the demo is done.",
+    "speech": "Back to our dashboard. When we're done, one click on reset demo sessions..."
+  },
+  {
+    "id": "pods-gone",
+    "title": "Sandboxes released",
+    "body": "Compute runs only while there's work to do.",
+    "speech": "...and the sandboxes are gone. Compute only runs while there's work to do."
+  },
+  {
+    "id": "outro",
+    "title": "That's the demo",
+    "body": "Hosted agents, defined and observed in Microsoft Foundry, running on your own AKS cluster.",
+    "speech": "So that's it. Hosted agents, defined and observed in Microsoft Foundry, running on your own A K S cluster. Enjoy L A!"
+  }
+]

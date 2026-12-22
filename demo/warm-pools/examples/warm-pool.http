@@ -1,0 +1,40 @@
+# Warm-pool requests for the VS Code REST Client extension (or any .http runner).
+# Get a token with:
+#   az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv
+
+@endpoint = https://<account>.services.ai.azure.com/api/projects/<project>
+@agent = travel-city-guide
+@token = <access-token>
+
+### Read the agent; agent_endpoint.standby_pool shows the current target
+GET {{endpoint}}/agents/{{agent}}?api-version=v1
+Authorization: Bearer {{token}}
+
+### Turn the warm pool on (one standby session)
+PATCH {{endpoint}}/agents/{{agent}}?api-version=v1
+Authorization: Bearer {{token}}
+Content-Type: application/merge-patch+json
+
+{ "agent_endpoint": { "standby_pool": { "size": 1 } } }
+
+### Turn the warm pool off
+PATCH {{endpoint}}/agents/{{agent}}?api-version=v1
+Authorization: Bearer {{token}}
+Content-Type: application/merge-patch+json
+
+{ "agent_endpoint": { "standby_pool": { "size": 0 } } }
+
+### Invoke; check x-ms-debug-latency-session-start-type (cold | pooled) in the response headers
+POST {{endpoint}}/agents/{{agent}}/endpoint/protocols/openai/responses?api-version=v1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "input": "Name one landmark in Los Angeles in five words." }
+
+### List sessions (a claimed standby session shows up here as active)
+GET {{endpoint}}/agents/{{agent}}/endpoint/sessions?api-version=v1
+Authorization: Bearer {{token}}
+
+### Delete a session (frees its sandbox pod)
+DELETE {{endpoint}}/agents/{{agent}}/endpoint/sessions/<session-id>?api-version=v1
+Authorization: Bearer {{token}}

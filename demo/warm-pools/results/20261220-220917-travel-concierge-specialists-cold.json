@@ -1,0 +1,47 @@
+{
+  "measured_at": "2026-12-20T22:09:17.4679347+02:00",
+  "agent": "travel-concierge",
+  "prompt": "Plan a 1-day LA trip: one must-see, one shopping spot, rough budget. Keep it short.",
+  "samples": [
+    {
+      "mode": "cold",
+      "agent": "travel-concierge",
+      "total_s": 23.0,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6521,
+      "container_readiness_ms": 13,
+      "container_response_ms": 15054,
+      "status": "completed"
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-concierge",
+      "total_s": 34.1,
+      "session_start_type": "pooled",
+      "infra_setup_ms": null,
+      "container_readiness_ms": null,
+      "container_response_ms": 33082,
+      "status": "completed"
+    },
+    {
+      "mode": "cold",
+      "agent": "travel-concierge",
+      "total_s": 31.3,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6598,
+      "container_readiness_ms": 14,
+      "container_response_ms": 23444,
+      "status": "completed"
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-concierge",
+      "total_s": 233.7,
+      "session_start_type": "pooled",
+      "infra_setup_ms": null,
+      "container_readiness_ms": null,
+      "container_response_ms": 232670,
+      "status": "completed"
+    }
+  ]
+}

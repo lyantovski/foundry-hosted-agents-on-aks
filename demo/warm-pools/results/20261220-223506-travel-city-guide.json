@@ -1,0 +1,25 @@
+{
+  "measured_at": "2026-12-20T22:35:07+02:00",
+  "agent": "travel-city-guide",
+  "prompt": "Name one landmark in Los Angeles in five words.",
+  "samples": [
+    {
+      "mode": "cold",
+      "agent": "travel-city-guide",
+      "total_s": 8.5,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6526,
+      "container_readiness_ms": 17,
+      "container_response_ms": 1048
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-city-guide",
+      "total_s": 2.3,
+      "session_start_type": "pooled",
+      "infra_setup_ms": null,
+      "container_readiness_ms": null,
+      "container_response_ms": 1199
+    }
+  ]
+}

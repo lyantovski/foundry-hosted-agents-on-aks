@@ -1,0 +1,110 @@
+[
+  {
+    "id": "intro",
+    "title": "Travel Concierge on your AKS cluster",
+    "body": "Four Microsoft Foundry hosted agents run on a customer-managed AKS cluster. This dashboard runs as a pod in the same cluster.",
+    "speech": "This is the Travel Concierge demo. Four Microsoft Foundry hosted agents run on a customer-managed A K S cluster, and this dashboard runs as a pod in the same cluster."
+  },
+  {
+    "id": "status",
+    "title": "Live status",
+    "body": "Agents and sessions come from the Foundry data plane; sandbox pods and nodes come from the Kubernetes API. The page refreshes every 15 seconds.",
+    "speech": "The status cards are live. Agents and sessions come from the Foundry data plane, and sandbox pods and nodes come from the Kubernetes A P I."
+  },
+  {
+    "id": "architecture",
+    "title": "What is running",
+    "body": "Requests go to the Foundry Agent Service, which runs each agent session in a Kata-isolated sandbox pod on your AKS sandbox node pool. Agents call the gpt-oss-120b model.",
+    "speech": "Requests go to the Foundry Agent Service, which runs each agent session in an isolated sandbox pod on your A K S sandbox node pool. The agents call the G P T O S S model."
+  },
+  {
+    "id": "team",
+    "title": "The agent team",
+    "body": "travel-concierge is the orchestrator. It consults the City Guide, Itinerary Planner and Budget Advisor specialists as tools and merges their answers.",
+    "speech": "The travel concierge is the orchestrator. It consults the City Guide, Itinerary Planner and Budget Advisor specialists as tools, and merges their answers."
+  },
+  {
+    "id": "agents",
+    "title": "Agents tab",
+    "body": "Every hosted agent in the Foundry project, with its version, status, CPU and memory, active sessions, sandbox pods and protocol.",
+    "speech": "The Agents tab lists every hosted agent in the Foundry project, with its version, status, resources, sessions and sandbox pods."
+  },
+  {
+    "id": "details",
+    "title": "Definition, identity and sessions",
+    "body": "The container image built in ACR, the agent's own Entra identity, its Responses endpoint, environment and recent sessions. <b>Open in Foundry</b> opens the same agent in the Foundry portal.",
+    "speech": "Each agent shows its container image, its own Entra identity, its endpoint, environment and recent sessions. Open in Foundry opens the same agent in the Foundry portal."
+  },
+  {
+    "id": "cluster",
+    "title": "Cluster tab",
+    "body": "The AKS cluster from Azure Resource Manager: Kubernetes version, networking, and node pools. The sandbox pool runs agent sessions with Kata VM isolation.",
+    "speech": "The Cluster tab shows the A K S cluster: its Kubernetes version, networking and node pools. The sandbox pool runs agent sessions with Kata virtual machine isolation."
+  },
+  {
+    "id": "no-pods",
+    "title": "Agent sandbox pods",
+    "body": "Sandbox pods are created on demand when a session starts and removed when the session is deleted. No demo sessions are running yet, so let's send a request.",
+    "speech": "Sandbox pods are created on demand when a session starts. None are running yet, so let's send a request."
+  },
+  {
+    "id": "try-it",
+    "title": "Try it",
+    "body": "Chat with any agent. The dashboard calls the agent's Foundry Responses endpoint with its managed identity.",
+    "speech": "In the Try it tab, you can chat with any agent. We'll ask the travel concierge to plan a trip."
+  },
+  {
+    "id": "cold-start",
+    "title": "Cold start",
+    "body": "Foundry starts a new session and schedules a sandbox pod for the concierge. The concierge then calls each specialist through Foundry, so each one gets its own sandbox.",
+    "speech": "This is a cold start. Foundry starts a new session and a sandbox pod for the concierge. The concierge then calls each specialist through Foundry, so each one gets its own sandbox."
+  },
+  {
+    "id": "waiting",
+    "title": "Waiting for the team…",
+    "body": "A first, cold request takes about a minute: several sandboxes start and the model runs several times.",
+    "speech": "A first request takes up to a minute, while the sandboxes start and the model runs several times."
+  },
+  {
+    "id": "reply",
+    "title": "The combined answer",
+    "body": "The reply shows total time, a cold session start, sandbox setup time, tokens used and which specialists the concierge consulted.",
+    "speech": "Here is the combined answer. Below it, you can see the total time, the cold start, the sandbox setup time, the tokens used, and which specialists were consulted."
+  },
+  {
+    "id": "pods",
+    "title": "One sandbox per agent session",
+    "body": "New pods appeared for the concierge and each specialist it consulted, mapped to their agent and Foundry session, all on the Kata-isolated sandbox node.",
+    "speech": "Back in the Cluster tab, new sandbox pods appeared: one for the concierge and one for each specialist, each mapped to its agent and Foundry session."
+  },
+  {
+    "id": "follow-up",
+    "title": "Follow-up in the same session",
+    "body": "The dashboard reuses the session, so the concierge and the specialists stay warm and remember the conversation.",
+    "speech": "Now a follow-up in the same session. The agents stay warm and remember the conversation."
+  },
+  {
+    "id": "warm",
+    "title": "Warm session",
+    "body": "No new sandbox was needed, so the reply is much faster.",
+    "speech": "No new sandbox was needed, so this reply came back much faster."
+  },
+  {
+    "id": "overview-active",
+    "title": "Overview, now with active sessions",
+    "body": "The architecture view lists the running sandboxes per agent, and the team view shows each agent's sandboxes.",
+    "speech": "The overview now shows the active sessions, and the running sandboxes for each agent."
+  },
+  {
+    "id": "dark",
+    "title": "Dark mode",
+    "body": "The moon button in the header switches to dark mode, and the choice is remembered.",
+    "speech": "The moon button switches the dashboard to dark mode."
+  },
+  {
+    "id": "outro",
+    "title": "That's the demo",
+    "body": "Hosted agents defined and managed in Foundry, running on your own AKS cluster. Use <b>Reset demo sessions</b> on the Cluster tab to free the sandboxes afterwards.",
+    "speech": "That's the demo: hosted agents defined and managed in Microsoft Foundry, running on your own A K S cluster. Afterwards, use Reset demo sessions to free the sandboxes."
+  }
+]

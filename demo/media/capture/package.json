@@ -1,0 +1,11 @@
+{
+  "name": "travel-demo-media-capture",
+  "private": true,
+  "description": "Records the travel concierge demo walkthrough video and screenshots.",
+  "scripts": {
+    "record": "node record-walkthrough.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travel Concierge · Foundry hosted agents on AKS</title>
+  <script>
+    // Apply the saved or system theme before first paint.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) { /* storage unavailable */ }
+      var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">✈</div>
+      <div>
+        <h1>Travel Concierge</h1>
+        <p>Microsoft Foundry hosted agents running on your AKS cluster</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="live" class="live" title="Auto-refreshes every 15 seconds"><span class="dot"></span>Live</span>
+      <a id="foundry-link" class="btn ghost" target="_blank" rel="noopener" hidden>Open in Foundry ↗</a>
+      <a id="aks-link" class="btn ghost" target="_blank" rel="noopener" hidden>AKS in Azure portal ↗</a>
+      <button id="theme-toggle" class="btn ghost theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">🌙</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="overview" role="tab">Overview</button>
+    <button class="tab" data-tab="agents" role="tab">Agents</button>
+    <button class="tab" data-tab="cluster" role="tab">Cluster</button>
+    <button class="tab" data-tab="chat" role="tab">Try it</button>
+  </nav>
+
+  <main>
+    <div id="banner" class="banner" hidden></div>
+
+    <section id="tab-overview" class="panel active">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>What is running</h2>
+          <span class="muted" id="updated"></span>
+        </div>
+        <div class="architecture">
+          <div class="lane">
+            <div class="lane-title">Client</div>
+            <div class="box">
+              <strong>This dashboard</strong>
+              <span class="muted small" id="arch-dashboard">Calls the agent Responses endpoints with Entra ID</span>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="lane">
+            <div class="lane-title">Microsoft Foundry · <span id="arch-project"></span></div>
+            <div class="box foundry">
+              <strong>Agent Service</strong>
+              <span class="muted small">Agent definitions, versions, identities, sessions and endpoints</span>
+              <div id="arch-agents" class="chips"></div>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="lane">
+            <div class="lane-title">Your AKS cluster · <span id="arch-cluster"></span></div>
+            <div class="box aks">
+              <strong>Sandbox node pool (Kata VM isolation)</strong>
+              <span class="muted small">One isolated sandbox pod per active agent session</span>
+              <div id="arch-pods" class="chips"></div>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="lane">
+            <div class="lane-title">Model</div>
+            <div class="box model">
+              <strong id="arch-model">gpt-oss-120b</strong>
+              <span class="muted small">Foundry model deployment, called with each agent's identity</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Multi-agent scenario</h2>
+          <div class="team">
+            <div class="team-lead" id="team-lead">
+              <span class="role-badge orchestrator">Orchestrator</span>
+              <strong>travel-concierge</strong>
+              <span class="muted small">Understands the request, consults specialists as tools and merges their answers</span>
+            </div>
+            <div class="team-links" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="team-members" id="team-members"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>How a request flows</h2>
+          <ol class="flow">
+            <li>The client calls the <code>travel-concierge</code> Responses endpoint in Foundry.</li>
+            <li>Foundry starts or reuses a session and schedules a <b>sandbox pod</b> on your AKS sandbox pool.</li>
+            <li>The concierge calls the gpt-oss model, which decides which specialists to consult.</li>
+            <li>Each specialist call goes back through Foundry, so every specialist runs in its <b>own sandbox</b> with its own identity.</li>
+            <li>The concierge combines the answers. Sessions stay warm for follow-ups and appear in the <b>Cluster</b> tab.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-agents" class="panel">
+      <div class="toolbar">
+        <label class="switch"><input type="checkbox" id="demo-only" checked> Demo agents only</label>
+        <button class="btn" id="refresh-agents">Refresh</button>
+      </div>
+      <div id="agents" class="agent-grid"></div>
+    </section>
+
+    <section id="tab-cluster" class="panel">
+      <div class="toolbar">
+        <label class="switch"><input type="checkbox" id="show-system"> Show Foundry system pods</label>
+        <div class="actions">
+          <button class="btn" id="reset-sessions" title="Delete all sessions of the demo agents to free their sandbox pods">Reset demo sessions</button>
+          <button class="btn" id="refresh-cluster">Refresh</button>
+        </div>
+      </div>
+      <div id="cluster"></div>
+    </section>
+
+    <section id="tab-chat" class="panel">
+      <div class="chat-layout">
+        <aside class="card chat-side">
+          <label for="chat-agent" class="label">Agent</label>
+          <select id="chat-agent"></select>
+          <div id="chat-agent-info" class="muted small"></div>
+          <div class="label">Try a prompt</div>
+          <div class="prompts">
+            <button class="prompt">Plan a 3-day trip to Tel Aviv for a couple who love food and the beach, on a mid-range budget.</button>
+            <button class="prompt">What are three must-see neighbourhoods in Lisbon and why?</button>
+            <button class="prompt">Give me a 2-day itinerary for Kyoto in autumn.</button>
+            <button class="prompt">How much should I budget per day for a week in Barcelona?</button>
+          </div>
+          <div class="label">Session</div>
+          <code id="chat-session" class="session">new</code>
+          <button class="btn ghost" id="chat-reset">New conversation</button>
+        </aside>
+        <div class="card chat-main">
+          <div id="transcript" class="transcript">
+            <div class="empty">Pick an agent and send a message. Calling <b>travel-concierge</b> shows the orchestrator consulting the specialists, and their sandbox pods appear in the Cluster tab.</div>
+          </div>
+          <form id="chat-form" class="composer">
+            <textarea id="chat-input" rows="2" placeholder="Ask the travel team…" required></textarea>
+            <button class="btn primary" id="chat-send" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Demo UI for the <a href="https://github.com/Azure-Samples/foundry-hosted-agents-on-your-aks" target="_blank" rel="noopener">foundry-hosted-agents-on-your-aks</a> sample. Not for production use.</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

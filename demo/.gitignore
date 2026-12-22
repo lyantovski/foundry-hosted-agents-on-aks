@@ -1,0 +1,4 @@
+node_modules/
+media/capture/.video/
+media/capture/.narration/
+media/capture/.edge-profile/

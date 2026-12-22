@@ -1,0 +1,154 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+#
+# Travel concierge demo dashboard. The deploy-dashboard script replaces the
+# __PLACEHOLDER__ values. The Service is ClusterIP only: reach the UI with
+# kubectl port-forward. Don't expose it publicly; it can invoke agents with
+# its managed identity and has no sign-in of its own.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: travel-demo
+  labels:
+    app.kubernetes.io/part-of: travel-concierge-demo
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: travel-demo-dashboard
+  namespace: travel-demo
+  annotations:
+    azure.workload.identity/client-id: "__CLIENT_ID__"
+    azure.workload.identity/tenant-id: "__TENANT_ID__"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: travel-demo-dashboard-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "pods", "namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: travel-demo-dashboard-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: travel-demo-dashboard-reader
+subjects:
+  - kind: ServiceAccount
+    name: travel-demo-dashboard
+    namespace: travel-demo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: travel-demo-dashboard
+  namespace: travel-demo
+data:
+  FOUNDRY_PROJECT_ENDPOINT: "__FOUNDRY_PROJECT_ENDPOINT__"
+  AZURE_SUBSCRIPTION_ID: "__AZURE_SUBSCRIPTION_ID__"
+  AZURE_RESOURCE_GROUP: "__AZURE_RESOURCE_GROUP__"
+  AZURE_AI_ACCOUNT_NAME: "__AZURE_AI_ACCOUNT_NAME__"
+  AZURE_AI_PROJECT_NAME: "__AZURE_AI_PROJECT_NAME__"
+  AZURE_LOCATION: "__AZURE_LOCATION__"
+  AKS_RESOURCE_ID: "__AKS_RESOURCE_ID__"
+  DASHBOARD_EXTRA_NAMESPACES: "travel-demo"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: travel-demo-dashboard
+  namespace: travel-demo
+  labels:
+    app.kubernetes.io/name: travel-demo-dashboard
+    app.kubernetes.io/part-of: travel-concierge-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: travel-demo-dashboard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: travel-demo-dashboard
+        app.kubernetes.io/part-of: travel-concierge-demo
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: travel-demo-dashboard
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          # Keep the sandbox pool free for agent sessions when possible.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: agents.ai.azure.com/sandbox-node
+                    operator: DoesNotExist
+      containers:
+        - name: dashboard
+          image: "__IMAGE__"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: travel-demo-dashboard
+          env:
+            - name: HOME
+              value: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: travel-demo-dashboard
+  namespace: travel-demo
+  labels:
+    app.kubernetes.io/name: travel-demo-dashboard
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: travel-demo-dashboard
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

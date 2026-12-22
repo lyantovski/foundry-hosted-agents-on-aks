@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# Travel concierge demo: four hosted agents on the BYO AKS cluster that the
+# root sample connected to its Foundry project. This project only deploys
+# agents; it doesn't provision infrastructure. Initialize its azd environment
+# with scripts/init-demo-env.ps1 or scripts/init-demo-env.sh.
+
+requiredVersions:
+  azd: '>=1.27.1'
+  extensions:
+    azure.ai.agents: '>=1.0.0-beta.9'
+name: travel-concierge-demo
+services:
+  travel-city-guide:
+    host: azure.ai.agent
+    metadata:
+      tags:
+        - Travel Concierge Demo
+        - Specialist
+        - BYO AKS
+    project: agents/travel-concierge
+    language: python
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+    kind: hosted
+    name: travel-city-guide
+    description: City Guide specialist - places, food, culture and neighbourhoods.
+    protocols:
+      - protocol: responses
+        version: 2.0.0
+    env:
+      PYTHONNOUSERSITE: "1"
+      DEMO_AGENT_ROLE: city-guide
+      AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+      TRAVEL_PROJECT_ENDPOINT: ${FOUNDRY_PROJECT_ENDPOINT}
+    container:
+      resources:
+        cpu: '0.5'
+        memory: 1Gi
+
+  travel-itinerary-planner:
+    host: azure.ai.agent
+    metadata:
+      tags:
+        - Travel Concierge Demo
+        - Specialist
+        - BYO AKS
+    project: agents/travel-concierge
+    language: python
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+    kind: hosted
+    name: travel-itinerary-planner
+    description: Itinerary Planner specialist - realistic day-by-day trip schedules.
+    protocols:
+      - protocol: responses
+        version: 2.0.0
+    env:
+      PYTHONNOUSERSITE: "1"
+      DEMO_AGENT_ROLE: itinerary-planner
+      AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+      TRAVEL_PROJECT_ENDPOINT: ${FOUNDRY_PROJECT_ENDPOINT}
+    container:
+      resources:
+        cpu: '0.5'
+        memory: 1Gi
+
+  travel-budget-advisor:
+    host: azure.ai.agent
+    metadata:
+      tags:
+        - Travel Concierge Demo
+        - Specialist
+        - BYO AKS
+    project: agents/travel-concierge
+    language: python
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+    kind: hosted
+    name: travel-budget-advisor
+    description: Budget Advisor specialist - cost estimates and money-saving tips.
+    protocols:
+      - protocol: responses
+        version: 2.0.0
+    env:
+      PYTHONNOUSERSITE: "1"
+      DEMO_AGENT_ROLE: budget-advisor
+      AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+      TRAVEL_PROJECT_ENDPOINT: ${FOUNDRY_PROJECT_ENDPOINT}
+    container:
+      resources:
+        cpu: '0.5'
+        memory: 1Gi
+
+  travel-concierge:
+    host: azure.ai.agent
+    metadata:
+      tags:
+        - Travel Concierge Demo
+        - Orchestrator
+        - BYO AKS
+    project: agents/travel-concierge
+    language: python
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+    kind: hosted
+    name: travel-concierge
+    description: Travel Concierge orchestrator - routes requests to the specialist agents and combines their answers.
+    protocols:
+      - protocol: responses
+        version: 2.0.0
+    env:
+      PYTHONNOUSERSITE: "1"
+      DEMO_AGENT_ROLE: concierge
+      AZURE_AI_MODEL_DEPLOYMENT_NAME: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+      TRAVEL_PROJECT_ENDPOINT: ${FOUNDRY_PROJECT_ENDPOINT}
+      CITY_GUIDE_AGENT_NAME: travel-city-guide
+      ITINERARY_PLANNER_AGENT_NAME: travel-itinerary-planner
+      BUDGET_ADVISOR_AGENT_NAME: travel-budget-advisor
+    container:
+      resources:
+        cpu: '0.5'
+        memory: 1Gi

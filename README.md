@@ -341,6 +341,14 @@ This sample requires a preview-enabled BYO AKS cluster and a GPT-OSS
 deployment, so validate the multi-turn contract and cluster placement in an
 approved environment.
 
+## Multi-agent demo
+
+The [`demo`](demo/README.md) folder deploys a travel concierge team into the
+same project and cluster: an orchestrator agent that calls three specialist
+hosted agents, plus a web dashboard that runs as a pod in the cluster and
+shows the agents, their sessions and their sandbox pods. Deploy the root
+sample first, then follow [demo/README.md](demo/README.md).
+
 ## Next steps
 
 - [Hosted agents overview](https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agents)

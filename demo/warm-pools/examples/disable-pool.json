@@ -1,0 +1,7 @@
+{
+  "agent_endpoint": {
+    "standby_pool": {
+      "size": 0
+    }
+  }
+}

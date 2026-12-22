@@ -1,0 +1,67 @@
+{
+  "measured_at": "2026-12-20T21:54:13.3369823+02:00",
+  "agent": "travel-city-guide",
+  "prompt": "Name one landmark in Los Angeles in five words.",
+  "samples": [
+    {
+      "mode": "cold",
+      "agent": "travel-city-guide",
+      "total_s": 9.3,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6536,
+      "container_readiness_ms": 15,
+      "container_response_ms": 1524,
+      "status": "completed"
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-city-guide",
+      "total_s": 2.3,
+      "session_start_type": "pooled",
+      "infra_setup_ms": null,
+      "container_readiness_ms": null,
+      "container_response_ms": 1297,
+      "status": "completed"
+    },
+    {
+      "mode": "cold",
+      "agent": "travel-city-guide",
+      "total_s": 9.4,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6545,
+      "container_readiness_ms": 14,
+      "container_response_ms": 1793,
+      "status": "completed"
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-city-guide",
+      "total_s": 9.0,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6622,
+      "container_readiness_ms": 15,
+      "container_response_ms": 1590,
+      "status": "completed"
+    },
+    {
+      "mode": "cold",
+      "agent": "travel-city-guide",
+      "total_s": 9.0,
+      "session_start_type": "cold",
+      "infra_setup_ms": 6505,
+      "container_readiness_ms": 14,
+      "container_response_ms": 1468,
+      "status": "completed"
+    },
+    {
+      "mode": "pooled",
+      "agent": "travel-city-guide",
+      "total_s": 2.4,
+      "session_start_type": "pooled",
+      "infra_setup_ms": null,
+      "container_readiness_ms": null,
+      "container_response_ms": 1633,
+      "status": "completed"
+    }
+  ]
+}

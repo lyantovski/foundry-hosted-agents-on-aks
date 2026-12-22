@@ -12,6 +12,11 @@ services:
     host: azure.ai.project
     agentHosting:
       clusterResourceId: ${AKS_RESOURCE_ID}
+      hostingManagementIdentityResourceId: ${HOSTING_IDENTITY_RESOURCE_ID}
+      storageAccountResourceId: ${STORAGE_ACCOUNT_RESOURCE_ID}
+      workloadIdentityResourceId: ${WORKLOAD_IDENTITY_RESOURCE_ID}
+    monitoring:
+      applicationInsightsResourceId: ${APPLICATIONINSIGHTS_RESOURCE_ID}
     deployments:
       - name: gpt-oss-120b
         model:

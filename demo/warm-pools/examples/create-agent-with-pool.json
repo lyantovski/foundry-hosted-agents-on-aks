@@ -1,0 +1,33 @@
+{
+  "name": "<agent-name>",
+  "definition": {
+    "kind": "hosted",
+    "container_configuration": {
+      "image": "<acr-name>.azurecr.io/<image>:<tag>"
+    },
+    "protocol_versions": [
+      {
+        "protocol": "responses",
+        "version": "1.0.0"
+      }
+    ],
+    "cpu": "1",
+    "memory": "2Gi",
+    "session_configuration": {
+      "idle_timeout_seconds": 900
+    }
+  },
+  "agent_endpoint": {
+    "standby_pool": {
+      "size": 1
+    },
+    "authorization_schemes": [
+      {
+        "type": "Entra",
+        "isolation_key_source": {
+          "kind": "Entra"
+        }
+      }
+    ]
+  }
+}
