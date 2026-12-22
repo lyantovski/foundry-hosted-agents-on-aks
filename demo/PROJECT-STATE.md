@@ -1,0 +1,107 @@
+# Project state and handoff notes
+
+Context for anyone (or any Copilot chat) continuing this work. It summarizes
+what was built on top of the Azure-Samples `foundry-hosted-agents-on-your-aks`
+sample, how it's deployed, and the non-obvious lessons learned. Environment
+specifics (subscription, resource names, endpoints) live in the azd
+environments, not in this file: run `azd env get-values` in the repo root
+(environment for the original sample agent) and in `demo/` (environment
+`travel-demo`).
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `src/`, `infra/`, root `azure.yaml` | The original sample: one hosted agent (`agent-framework-agent-basic-responses-byoaks`) on a BYO AKS cluster. Root `azure.yaml` was extended with the hosting identity, storage, workload identity and App Insights IDs |
+| `demo/agents/travel-concierge/` | One container image deployed as **4 hosted agents**; `DEMO_AGENT_ROLE` picks the persona |
+| `demo/azure.yaml` | azd project for the 4 agents: `travel-concierge` (orchestrator), `travel-city-guide`, `travel-itinerary-planner`, `travel-budget-advisor` |
+| `demo/dashboard/` | FastAPI + static web UI (dark mode, Overview / Agents / Cluster / Try it tabs), runs as a pod in AKS |
+| `demo/k8s/dashboard.yaml` | Namespace `travel-demo`, service account with workload identity, read-only ClusterRole, Deployment, Service |
+| `demo/scripts/` | `init-demo-env`, `grant-agent-roles`, `deploy-dashboard` (`.ps1` and `.sh`) |
+| `demo/media/` | Narrated videos (`demo-walkthrough.mp4`, `la-trip-demo.mp4`), screenshots, and the Playwright + Azure Speech pipeline in `capture/` that regenerates them |
+| `demo/warm-pools/` | Warm-pool (standby pool) guide, scripts, examples and measured results |
+| `demo/warm-pool-api-guide.md` | Original warm-pool API guide from the AKS hosted-agents product group |
+| `tests/test_demo_*.py` | Unit tests for the dashboard parsing and the agent roles (`python -m unittest`) |
+
+## How to run it
+
+1. `az login`, kubectl context for the AKS cluster (`az aks get-credentials`).
+2. Check the cluster is running: it's sometimes stopped to save cost
+   (`az aks show ... --query powerState.code`; `az aks start` if `Stopped`).
+3. Agents: `cd demo; azd deploy` (set `AZURE_DEV_USER_AGENT=microsoft_foundry_skill`
+   inline for azd), then `scripts/grant-agent-roles.ps1`.
+4. Dashboard: `demo/scripts/deploy-dashboard.ps1`, then
+   `kubectl -n travel-demo port-forward svc/travel-demo-dashboard 8080:80` and
+   open http://localhost:8080.
+5. After a demo: `demo/warm-pools/scripts/set-warm-pool.ps1 -Size 0 -DeleteSessions -Wait`
+   (or **Reset demo sessions** in the dashboard) to get back to 0 sandbox pods.
+
+Full instructions: `demo/README.md`.
+
+## Key technical facts
+
+- **Foundry data-plane API** (`api-version=v1`, token for `https://ai.azure.com`):
+  `GET /agents`, `GET|PATCH /agents/{name}`,
+  `GET /agents/{name}/endpoint/sessions`,
+  `DELETE /agents/{name}/endpoint/sessions/{id}` (works, 204),
+  `POST .../sessions/{id}:stop` (returns 500 here, see below),
+  Responses: `POST /agents/{name}/endpoint/protocols/openai/responses`
+  (body accepts `agent_session_id`, `previous_response_id`).
+- **Sandbox pods**: label `app.kubernetes.io/component=sandbox`; annotation
+  `agents.ai.azure.com/labels` (written by Foundry's controller, undocumented)
+  holds `agent_name`, `agent_version`, `session_id`. Each pod reserves ~0.5
+  vCPU; the single D8 sandbox node holds about 12.
+- **Orchestrator calls**: the concierge must forward
+  `get_request_context().platform_headers()` (`x-agent-foundry-call-id`) to
+  specialists, otherwise they return 200 with `status: failed` ("trusted user
+  ID and call ID" error). It doesn't retry `aks_quota_exceeded`; on a failed
+  run it retries once in the same session.
+- **Model**: `gpt-oss-120b`, 10K TPM. Throttling, not sandbox startup,
+  dominates long orchestrator runs.
+- **Warm pools**: `PATCH /agents/{name}` with
+  `{"agent_endpoint":{"standby_pool":{"size":N}}}`. Measured ~9 s cold vs
+  ~2.3 s pooled for a new session. A claimed standby pod keeps its `wp-`
+  annotation, so count in-use pods from Foundry's active sessions. Pool 0 only
+  removes unclaimed standby pods. Details: `demo/warm-pools/README.md`.
+- **Debug headers**: `x-ms-debug-latency-session-start-type` (`cold` /
+  `pooled`) and `x-ms-debug-latency-*-ms` come from the live service but are
+  undocumented.
+
+## Known issues and gotchas
+
+- **Idle sessions don't stop by themselves**: the hosting storage account has
+  public network access disabled, so the controller logs
+  `InitializeSnapshotStorage Outcome=Degraded` and `:stop` returns 500.
+  Delete sessions instead.
+- **Capacity**: one sandbox node, no autoscaling. A full node gives
+  `aks_quota_exceeded` or `session_creation_failed`, and can leave orphaned
+  `sbx-*` deployments with no Foundry session; delete those with kubectl
+  after checking the session list.
+- An earlier remote invoke of the root sample agent failed with
+  `EgressPolicyConflict` (409, shown as 500) in the controller logs; local
+  `--local` runs were unaffected.
+- **Dashboard caching**: assets use content-hash URLs and `no-cache`; the API
+  has an 8 s server cache that the Refresh buttons bypass (`?fresh=true`).
+  The Agents tab's **Runtime** field is the live pod state; **Deployment**
+  (`active`) only means the version is deployed.
+- **Scripts**: `.ps1` files have a `#!/usr/bin/env pwsh` shebang so they run
+  from Git Bash; the `.sh` versions need `curl` and `jq`.
+- **Local tooling** (author's machine): PyPI downloads were blocked, so
+  `uv.lock` was edited by hand / `uv lock --offline`. ffmpeg 9 needs
+  `-/filter_complex <file>`. Narration uses Azure Speech with Entra auth
+  (needs the Cognitive Services Speech User role on the Foundry account; key
+  auth is disabled). The recorder uses its own Edge profile in
+  `demo/media/capture/.edge-profile` (git-ignored, sign in once with
+  `login-foundry.js`).
+
+## Local-only files (not in git)
+
+`.azure/` and `demo/.azure/` (azd environments), `demo/media/capture/node_modules`,
+`.edge-profile/` and `.narration/`. Recreate the demo environment with
+`demo/scripts/init-demo-env.ps1` if they're missing.
+
+## Possible next steps
+
+- Raise model capacity, or add a sandbox node / autoscaler, for a smoother demo.
+- Fix snapshot storage networking so idle sessions stop automatically.
+- Show warm-pool state (pool size, standby pods) directly in the dashboard.
