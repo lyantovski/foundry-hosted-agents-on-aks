@@ -2,7 +2,7 @@
 //
 // Drives the travel concierge dashboard through the demo flow in Microsoft
 // Edge, recording a captioned video and a screenshot of each step into
-// demo/media. The dashboard must be reachable, for example with:
+// 02-travel-multi-agent/media. The dashboard must be reachable, for example with:
 //   kubectl -n travel-demo port-forward svc/travel-demo-dashboard 8080:80
 // Usage: node record-walkthrough.js [dashboard-url]
 

@@ -3,8 +3,20 @@ Licensed under the MIT License. -->
 
 # Demo: travel concierge team on BYO AKS
 
+> **Use case 2 of 3** in this repository. Deploy [use case 1](../README.md)
+> (the single-agent sample at the repository root) first; it provisions the
+> Foundry project and AKS connection this demo reuses. Use case 3 is the
+> [egress guardrail demo](../03-egress-guardrail/README.md).
+
+> [!CAUTION]
+> **Preview feature. Not for production use.** Hosted agents on a BYO AKS
+> cluster are a preview capability, and warm pools and some APIs and headers
+> used here are preview or undocumented. They can change without notice. See
+> the [repository disclaimer](../README.md).
+
 This demo runs a small multi-agent team as Microsoft Foundry hosted agents on the
-customer-managed AKS cluster that the root sample connects to Foundry. A web
+customer-managed AKS cluster that the root sample (use case 1) connects to
+Foundry. A web
 dashboard, running as a pod in the same cluster, shows what's running and lets
 you chat with the agents.
 
@@ -61,6 +73,43 @@ resource with `Reader`, and Kubernetes with a read-only `ClusterRole` for nodes,
 pods and namespaces. It has no sign-in of its own, so it's exposed only as a
 `ClusterIP` service. Don't expose it publicly.
 
+## Screenshots
+
+These are from a real run: a 6-day Los Angeles trip request sent to the
+concierge, which consulted all three specialists.
+
+**Overview.** Four hosted agents, four active sessions and four sandbox pods
+on the AKS sandbox node, plus the request path from the client through Foundry
+and the cluster to the model:
+
+![Overview tab: agents, sessions, sandbox pods, request path and the agent team](media/images/05-overview-active.png)
+
+**Try it.** The concierge's combined answer, with landmarks, neighbourhoods,
+affordable shopping and a day-by-day itinerary built from the specialists'
+replies:
+
+![Try it tab: the travel-concierge reply with a day-by-day Los Angeles itinerary](media/images/01-try-it-la-plan.png)
+
+**Cluster.** The AKS node pools (system and the Kata VM sandbox pool), the
+nodes, and one sandbox pod per agent session, each mapped to its agent and
+session in the Foundry project's namespace:
+
+![Cluster tab: node pools, nodes and four agent sandbox pods running with Kata VM isolation](media/images/02-cluster-sandbox-pods.png)
+
+**Agents.** Each hosted agent's status, version, resources, sessions and
+sandbox pods, with its image, agent identity, endpoint and environment:
+
+![Agents tab: concierge, budget advisor and city guide with their definitions and sessions](media/images/03-agents-details.png)
+
+**Foundry trace.** In the Foundry portal (**Traces**), the concierge's run
+shows the model calls and one tool call per specialist (`ask_city_guide`,
+`ask_itinerary_planner`, `ask_budget_advisor`):
+
+![Foundry trace of the concierge: chat calls to gpt-oss-120b and a tool call to each specialist](media/screenshots-la-trip/13-foundry-trace.png)
+
+More screenshots, step by step, and the narrated videos are in the
+[demo walkthrough](media/README.md).
+
 ## Prerequisites
 
 - The root sample is provisioned and deployed, so its azd environment contains
@@ -79,7 +128,7 @@ Foundry project; it doesn't provision infrastructure.
 **PowerShell**
 
 ```powershell
-cd demo
+cd 02-travel-multi-agent
 ./scripts/init-demo-env.ps1      # copies the root azd environment into "travel-demo"
 azd deploy                       # builds the image in ACR and creates the four agents
 ./scripts/grant-agent-roles.ps1  # model access for every agent; agent access for the concierge
@@ -89,7 +138,7 @@ azd deploy                       # builds the image in ACR and creates the four 
 **Bash**
 
 ```bash
-cd demo
+cd 02-travel-multi-agent
 bash ./scripts/init-demo-env.sh
 azd deploy
 bash ./scripts/grant-agent-roles.sh
@@ -130,7 +179,7 @@ You can also invoke the agents from the CLI, for example
 To run the dashboard locally instead, use your Azure CLI sign-in and kubeconfig:
 
 ```bash
-cd demo/dashboard
+cd 02-travel-multi-agent/dashboard
 cp .env.example .env    # fill in the values from `azd env get-values`
 pip install -r requirements.txt
 uvicorn main:app --port 8080
@@ -165,7 +214,7 @@ after the demo.
 ## Clean up
 
 **After each demo run**, return the cluster to 0 sandbox pods. Run this from
-`demo/warm-pools/scripts`:
+`02-travel-multi-agent/warm-pools/scripts`:
 
 ```powershell
 ./set-warm-pool.ps1 -Size 0 -DeleteSessions -Wait   # pools off + delete demo sessions

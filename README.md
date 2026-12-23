@@ -3,6 +3,17 @@ Licensed under the MIT License. -->
 
 # Agent Framework Responses agent on BYO AKS
 
+> [!CAUTION]
+> **Preview feature. Not for production use.** Everything in this repository
+> runs on Microsoft Foundry hosted agents on a bring-your-own (BYO) AKS
+> cluster, which is a **preview** capability. Preview features are provided
+> without a service-level agreement, can change or be removed without notice,
+> and may have limited regional availability and support. APIs, CLI
+> extensions, resource shapes and behaviors shown here (including undocumented
+> details observed while building the demos) may change. Use this repository
+> for evaluation and learning only, in non-production subscriptions. See the
+> [Supplemental Terms of Use for Microsoft Azure Previews](https://azure.microsoft.com/support/legal/preview-supplemental-terms/).
+
 This sample deploys a Microsoft Agent Framework hosted agent to a
 customer-managed Azure Kubernetes Service (AKS) cluster connected to a new
 Microsoft Foundry account and project. The agent gives brief responses and
@@ -11,6 +22,33 @@ supports multi-turn conversations.
 The sample is provided for a preview capability and isn't a production-ready
 deployment template. Review the prerequisites and security configuration
 before deploying it.
+
+## Use cases
+
+The repository contains three use cases that share one Foundry project and one
+AKS cluster. Start with use case 1: it creates the AKS cluster (optional
+scripts), provisions the Foundry project and model, and connects the cluster.
+Use cases 2 and 3 are separate azd projects that deploy more agents into that
+same project and cluster.
+
+| # | Use case | Folder | What it shows |
+|---|---|---|---|
+| 1 | **Single agent** (this page) | repository root: `azure.yaml`, `src/`, `provision_aks.*` | Prepare the AKS cluster, provision Foundry, deploy and invoke one hosted agent |
+| 2 | **Travel multi-agent flow** | [`02-travel-multi-agent/`](02-travel-multi-agent/README.md) | An orchestrator calling three specialist hosted agents, an in-cluster dashboard, narrated walkthrough videos and a warm-pool guide |
+| 3 | **Egress guardrail demo** | [`03-egress-guardrail/`](03-egress-guardrail/README.md) | A network egress guardrail (RAI policy) that lets a hosted agent reach fox.com but blocks cnn.com, with traces and screenshots |
+
+```text
+<repo root>                  use case 1: provisions the shared Foundry project + AKS connection
+├── azure.yaml, src/         the single agent
+├── provision_aks.ps1/.sh    optional AKS cluster and sandbox pool setup
+├── 02-travel-multi-agent/   use case 2: own azd project (environment "travel-demo")
+├── 03-egress-guardrail/     use case 3: own azd project (environment "egress-test")
+└── tests/                   offline unit tests for all three
+```
+
+Use cases 2 and 3 copy the project, registry and cluster values from the root
+azd environment with their `init-*` scripts, so run them only after `azd
+provision` and `azd deploy` have succeeded here.
 
 > [!IMPORTANT]
 > Bring-your-own AKS hosting is a preview capability. Your subscription,
@@ -21,9 +59,12 @@ before deploying it.
 
 ## Third-party components
 
-No third-party source code is vendored in this repository. The sample downloads
-Python dependencies listed in `src/agent-framework-agent-basic-responses-byoaks/uv.lock`
-and uses the Python and uv container images in its Dockerfile. These components
+No third-party source code is vendored in this repository. The samples download
+Python dependencies listed in `src/agent-framework-agent-basic-responses-byoaks/uv.lock`,
+`02-travel-multi-agent/agents/travel-concierge/uv.lock`,
+`02-travel-multi-agent/dashboard/requirements.txt` and
+`03-egress-guardrail/agents/egress-probe/uv.lock`, and use the Python and uv
+container images in their Dockerfiles. These components
 have their own licenses. The `gpt-oss-120b` model is deployed through Foundry
 and isn't included in this repository.
 
@@ -311,8 +352,8 @@ logic, not AKS placement.
 ## Run offline tests
 
 The unit tests mock the agent dependencies and use a fake Azure CLI for the
-provisioning scripts. They do not require Azure credentials or provision
-resources:
+provisioning scripts. They cover all three use cases and do not require Azure
+credentials or provision resources:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -341,13 +382,19 @@ This sample requires a preview-enabled BYO AKS cluster and a GPT-OSS
 deployment, so validate the multi-turn contract and cluster placement in an
 approved environment.
 
-## Multi-agent demo
+## More use cases
 
-The [`demo`](demo/README.md) folder deploys a travel concierge team into the
-same project and cluster: an orchestrator agent that calls three specialist
-hosted agents, plus a web dashboard that runs as a pod in the cluster and
-shows the agents, their sessions and their sandbox pods. Deploy the root
-sample first, then follow [demo/README.md](demo/README.md).
+After this sample is deployed, continue with the other use cases. They deploy
+into the same Foundry project and cluster:
+
+- **[Travel multi-agent flow](02-travel-multi-agent/README.md)**: a travel
+  concierge orchestrator that calls three specialist hosted agents, plus a web
+  dashboard that runs as a pod in the cluster and shows the agents, their
+  sessions and their sandbox pods.
+- **[Egress guardrail demo](03-egress-guardrail/README.md)**: a hosted agent
+  with a network egress guardrail (RAI policy) that allows fox.com and denies
+  cnn.com, tested in Audit and Enforced modes, with the decisions shown in
+  Application Insights and Foundry traces.
 
 ## Next steps
 

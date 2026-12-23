@@ -1,26 +1,25 @@
-#!/usr/bin/env pwsh
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
 
 <#
 .SYNOPSIS
-Creates the egress-test azd environment from the root sample's environment.
+Creates the demo azd environment from the root sample's environment.
 
 .DESCRIPTION
-The egress test deploys one hosted agent into the Foundry project and BYO AKS
-cluster that the root sample already provisioned. This copies the required,
-non-secret values from the root azd environment into a new environment for
-the egress-test project. Run it from any directory.
+The demo deploys agents into the Foundry project and BYO AKS cluster that the
+root sample already provisioned. This copies the required, non-secret values
+from the root azd environment into a new environment for the demo project.
+Run it from any directory.
 #>
 [CmdletBinding()]
 param(
     [string]$RootEnvironment,
-    [string]$Environment = "egress-test"
+    [string]$DemoEnvironment = "travel-demo"
 )
 
 $ErrorActionPreference = "Stop"
-$projectDir = Split-Path -Parent $PSScriptRoot
-$rootDir = Split-Path -Parent $projectDir
+$demoDir = Split-Path -Parent $PSScriptRoot
+$rootDir = Split-Path -Parent $demoDir
 $env:AZURE_DEV_USER_AGENT = "microsoft_foundry_skill"
 
 if (-not $RootEnvironment) {
@@ -40,9 +39,10 @@ function Get-RootValue([string]$Name) {
 $required = @(
     "AZURE_SUBSCRIPTION_ID", "AZURE_LOCATION", "AZURE_TENANT_ID", "AZURE_RESOURCE_GROUP",
     "AZURE_AI_ACCOUNT_NAME", "AZURE_AI_PROJECT_NAME", "AZURE_AI_PROJECT_ID", "FOUNDRY_PROJECT_ENDPOINT",
-    "AZURE_CONTAINER_REGISTRY_ENDPOINT", "AZURE_CONTAINER_REGISTRY_RESOURCE_ID", "AKS_RESOURCE_ID"
+    "AZURE_AI_MODEL_DEPLOYMENT_NAME", "AZURE_CONTAINER_REGISTRY_ENDPOINT",
+    "AZURE_CONTAINER_REGISTRY_RESOURCE_ID", "AKS_RESOURCE_ID"
 )
-$optional = @("AZURE_AI_PROJECT_ACR_CONNECTION_NAME", "AZURE_OPENAI_ENDPOINT", "ENABLE_HOSTED_AGENTS", "APPLICATIONINSIGHTS_RESOURCE_ID")
+$optional = @("AZURE_AI_PROJECT_ACR_CONNECTION_NAME", "AZURE_OPENAI_ENDPOINT", "ENABLE_HOSTED_AGENTS")
 
 $values = [ordered]@{}
 foreach ($name in $required + $optional) {
@@ -52,25 +52,24 @@ foreach ($name in $required + $optional) {
         throw "The root environment '$RootEnvironment' has no $name. Run 'azd provision' and 'azd deploy' for the root sample first."
     }
 }
-$values["AZURE_AI_MODEL_DEPLOYMENT_NAME"] = (Get-RootValue AZURE_AI_MODEL_DEPLOYMENT_NAME) ?? "gpt-oss-120b"
 
-Push-Location $projectDir
+Push-Location $demoDir
 try {
     $existing = azd env list --output json | ConvertFrom-Json
-    if ($existing.Name -contains $Environment) {
-        azd env select $Environment | Out-Null
+    if ($existing.Name -contains $DemoEnvironment) {
+        azd env select $DemoEnvironment | Out-Null
     } else {
-        azd env new $Environment --subscription $values.AZURE_SUBSCRIPTION_ID --location $values.AZURE_LOCATION --no-prompt | Out-Null
+        azd env new $DemoEnvironment --subscription $values.AZURE_SUBSCRIPTION_ID --location $values.AZURE_LOCATION --no-prompt | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "azd env new failed." }
     }
     foreach ($entry in $values.GetEnumerator()) {
-        azd env set $entry.Key $entry.Value --environment $Environment | Out-Null
+        azd env set $entry.Key $entry.Value --environment $DemoEnvironment | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "azd env set $($entry.Key) failed." }
     }
-    azd env set AZURE_AI_PROJECT_ENDPOINT $values.FOUNDRY_PROJECT_ENDPOINT --environment $Environment | Out-Null
+    azd env set AZURE_AI_PROJECT_ENDPOINT $values.FOUNDRY_PROJECT_ENDPOINT --environment $DemoEnvironment | Out-Null
 } finally {
     Pop-Location
 }
 
-Write-Host "Environment '$Environment' now targets project $($values.AZURE_AI_PROJECT_NAME) and cluster $($values.AKS_RESOURCE_ID.Split('/')[-1])."
-Write-Host "Next: ./scripts/set-egress-policy.ps1; azd deploy; ./scripts/grant-agent-roles.ps1; ./scripts/run-egress-test.ps1"
+Write-Host "Demo environment '$DemoEnvironment' now targets project $($values.AZURE_AI_PROJECT_NAME) and cluster $($values.AKS_RESOURCE_ID.Split('/')[-1])."
+Write-Host "Next: cd 02-travel-multi-agent; azd deploy; ./scripts/grant-agent-roles.ps1"

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-AGENT_DIR = Path(__file__).resolve().parents[1] / "demo" / "agents" / "travel-concierge"
+AGENT_DIR = Path(__file__).resolve().parents[1] / "02-travel-multi-agent" / "agents" / "travel-concierge"
 
 
 class _Response:

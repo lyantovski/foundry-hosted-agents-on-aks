@@ -62,8 +62,9 @@ the pool competes with live sessions for node capacity.
 
 ## Prerequisites
 
-- The travel demo is deployed (`demo/README.md`). The scripts read
-  `FOUNDRY_PROJECT_ENDPOINT` from the `demo` azd environment.
+- The travel demo is deployed (`02-travel-multi-agent/README.md`). The scripts read
+  `FOUNDRY_PROJECT_ENDPOINT` from the `travel-demo` azd environment in
+  `02-travel-multi-agent/`.
 - `az login` with access to the Foundry project.
 - `kubectl` pointing at the AKS cluster (or pass the context explicitly).
 - Bash scripts only: `curl` and `jq`.
@@ -76,7 +77,7 @@ The commands are for PowerShell; the Bash equivalents are in the
 ### 1. Check the starting point
 
 ```powershell
-cd demo/warm-pools/scripts
+cd 02-travel-multi-agent/warm-pools/scripts
 ./set-warm-pool.ps1
 ```
 
@@ -214,7 +215,7 @@ The pool size only controls **unclaimed** standby pods. A pod that already
 answered a chat belongs to that conversation's session, so `-Size 0` leaves it
 running (`SessionPods 1`). It goes away only when the session ends: when you
 delete it, or when Foundry stops it after the idle timeout. Idle stop doesn't
-work on this cluster; see the Capacity section of `demo/README.md`. To reach 0
+work on this cluster; see the Capacity section of `02-travel-multi-agent/README.md`. To reach 0
 pods in one step:
 
 ```powershell
@@ -353,7 +354,7 @@ pool was never set. To create an agent with a pool, POST
 [examples/create-agent-with-pool.json](examples/create-agent-with-pool.json)
 to `/agents`. All requests are in [examples/warm-pool.http](examples/warm-pool.http),
 and the original product-group guide is
-[../warm-pool-api-guide.md](../warm-pool-api-guide.md).
+[warm-pool-api-guide.md](warm-pool-api-guide.md).
 
 ## Measured results
 

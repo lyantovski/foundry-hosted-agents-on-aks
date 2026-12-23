@@ -193,7 +193,7 @@ kubectl -n travel-demo port-forward svc/travel-demo-dashboard 8080:80
 ### LA trip scenario
 
 ```powershell
-cd demo/media/capture
+cd 02-travel-multi-agent/media/capture
 npm install
 node login-foundry.js "<foundry-project-url>"   # once; sign in to Foundry
 ./synthesize-narration.ps1 -Narration narration-la-trip.json -OutDir .narration/la-trip
@@ -217,7 +217,7 @@ your Foundry sign-in and is ignored by Git; delete it to sign out.
 ### Dashboard walkthrough
 
 ```powershell
-cd demo/media/capture
+cd 02-travel-multi-agent/media/capture
 ./synthesize-narration.ps1 -Engine windows
 node record-walkthrough.js http://localhost:8080
 node build-video.js

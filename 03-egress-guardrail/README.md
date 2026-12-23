@@ -1,5 +1,17 @@
 # Network egress guardrail test
 
+> **Use case 3 of 3** in this repository. Deploy [use case 1](../README.md)
+> (the single-agent sample at the repository root) first; it provisions the
+> Foundry project and AKS connection this demo reuses. Use case 2 is the
+> [travel multi-agent flow](../02-travel-multi-agent/README.md).
+
+> [!CAUTION]
+> **Preview feature. Not for production use.** Hosted agents on a BYO AKS
+> cluster are a preview capability. Network egress controls are generally
+> available for hosted agents, but Transform rules are still in preview, and
+> the BYO AKS behavior shown here can change without notice. See the
+> [repository disclaimer](../README.md).
+
 A small, self-contained project for testing Foundry **network egress
 guardrails** on hosted agents running on the BYO AKS cluster. It deploys one
 hosted agent, `egress-probe`, that tries to reach fox.com and cnn.com sites
@@ -15,10 +27,10 @@ or blocks:
 | `deny-cnn-subdomains` | `*.cnn.com` | Deny |
 | default | anything else | Allow |
 
-It's separate from the travel demo in `demo/`: own folder, own azd project
-and environment (`egress-test`), and its own agent and policy. It reuses the
-Foundry project, model deployment, container registry and AKS cluster that the
-root sample provisioned.
+It's separate from the travel demo in [`02-travel-multi-agent/`](../02-travel-multi-agent/README.md):
+own folder, own azd project and environment (`egress-test`), and its own agent
+and policy. It reuses the Foundry project, model deployment, container
+registry and AKS cluster that the root sample (use case 1) provisioned.
 
 - [How it works](#how-it-works)
 - [About the RAI policy (the guardrail)](#about-the-rai-policy-the-guardrail)
@@ -147,7 +159,7 @@ for it. Rule names starting with `__` are reserved for the platform.
 ### Run it manually
 
 The scripts wrap these commands; run them yourself if you want to see each
-step. From the `egress-test` folder in PowerShell 7:
+step. From the `03-egress-guardrail` folder in PowerShell 7:
 
 ```powershell
 $env:AZURE_DEV_USER_AGENT = "microsoft_foundry_skill"
@@ -212,10 +224,10 @@ reload the policy. So after you change the rules or the mode:
 
 ## Step-by-step: see it working live
 
-Run everything in **PowerShell 7** from the `egress-test` folder:
+Run everything in **PowerShell 7** from the `03-egress-guardrail` folder:
 
 ```powershell
-cd <repo>\egress-test
+cd <repo>\03-egress-guardrail
 ```
 
 ### Step 1: Check sign-in and the cluster

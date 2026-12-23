@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 //
 // Mixes the narration into the recorded walkthrough and writes
-// demo/media/demo-walkthrough.mp4 (H.264 video, AAC audio). Requires ffmpeg.
+// 02-travel-multi-agent/media/demo-walkthrough.mp4 (H.264 video, AAC audio). Requires ffmpeg.
 //
 // Inputs in .narration/ (see README):
 //   walkthrough.webm  silent recording from record-walkthrough.js

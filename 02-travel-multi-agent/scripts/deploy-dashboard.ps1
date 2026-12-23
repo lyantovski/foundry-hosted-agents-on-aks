@@ -12,7 +12,7 @@ Builds the demo dashboard image and runs it as a pod in the BYO AKS cluster.
 2. Grants it Foundry User on the Foundry project, to list agents and
    sessions and invoke agents, and Reader on the AKS cluster resource.
 3. Builds the image in Azure Container Registry with 'az acr build'.
-4. Applies demo/k8s/dashboard.yaml. The Service is ClusterIP only.
+4. Applies 02-travel-multi-agent/k8s/dashboard.yaml. The Service is ClusterIP only.
 
 Run after init-demo-env. Requires az, kubectl and permission to create
 identities and role assignments in the resource group.

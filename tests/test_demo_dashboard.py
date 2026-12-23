@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-DASHBOARD = Path(__file__).resolve().parents[1] / "demo" / "dashboard" / "parsing.py"
+DASHBOARD = Path(__file__).resolve().parents[1] / "02-travel-multi-agent" / "dashboard" / "parsing.py"
 spec = importlib.util.spec_from_file_location("demo_dashboard_parsing", DASHBOARD)
 parsing = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = parsing

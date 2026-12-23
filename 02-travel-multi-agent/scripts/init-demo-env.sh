@@ -52,4 +52,4 @@ aks_id="$(root_value AKS_RESOURCE_ID)"
 azd env set AZURE_AI_PROJECT_ENDPOINT "$endpoint" --environment "$demo_env" >/dev/null
 
 echo "Demo environment '$demo_env' now targets project $(root_value AZURE_AI_PROJECT_NAME) and cluster ${aks_id##*/}."
-echo "Next: cd demo && azd deploy && ./scripts/grant-agent-roles.sh"
+echo "Next: cd 02-travel-multi-agent && azd deploy && ./scripts/grant-agent-roles.sh"

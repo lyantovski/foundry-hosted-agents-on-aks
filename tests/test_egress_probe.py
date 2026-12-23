@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-PROBE = Path(__file__).resolve().parents[1] / "egress-test" / "agents" / "egress-probe" / "probe.py"
+PROBE = Path(__file__).resolve().parents[1] / "03-egress-guardrail" / "agents" / "egress-probe" / "probe.py"
 
 
 class _HTTPError(Exception):
