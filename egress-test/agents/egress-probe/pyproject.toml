@@ -1,0 +1,18 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+[project]
+name = "egress-probe"
+version = "0.1.0"
+description = "Hosted agent that probes outbound URLs to test Foundry network egress guardrails on BYO AKS."
+requires-python = ">=3.13"
+dependencies = [
+    "agent-framework-core",
+    "agent-framework-foundry",
+    "agent-framework-foundry-hosting>=1.0.0b261002",
+    "agent-framework-openai",
+    "azure-identity",
+    "debugpy",
+    "httpx",
+    "python-dotenv",
+]

@@ -1,0 +1,30 @@
+{
+  "mode": "Audit",
+  "defaultAction": "Allow",
+  "rules": [
+    {
+      "name": "allow-fox-apex",
+      "ruleType": "Fqdn",
+      "match": { "host": "fox.com" },
+      "action": { "actionType": "Allow" }
+    },
+    {
+      "name": "allow-fox-subdomains",
+      "ruleType": "Fqdn",
+      "match": { "host": "*.fox.com" },
+      "action": { "actionType": "Allow" }
+    },
+    {
+      "name": "deny-cnn-apex",
+      "ruleType": "Fqdn",
+      "match": { "host": "cnn.com" },
+      "action": { "actionType": "Deny" }
+    },
+    {
+      "name": "deny-cnn-subdomains",
+      "ruleType": "Fqdn",
+      "match": { "host": "*.cnn.com" },
+      "action": { "actionType": "Deny" }
+    }
+  ]
+}

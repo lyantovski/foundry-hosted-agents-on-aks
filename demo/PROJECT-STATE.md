@@ -22,6 +22,7 @@ environments, not in this file: run `azd env get-values` in the repo root
 | `demo/warm-pools/` | Warm-pool (standby pool) guide, scripts, examples and measured results |
 | `demo/warm-pool-api-guide.md` | Original warm-pool API guide from the AKS hosted-agents product group |
 | `tests/test_demo_*.py` | Unit tests for the dashboard parsing and the agent roles (`python -m unittest`) |
+| `egress-test/` | Separate azd project (environment `egress-test`): the `egress-probe` hosted agent and an RAI policy with egress rules (allow fox.com, deny cnn.com) to test network egress guardrails. See `egress-test/README.md`; tests in `tests/test_egress_probe.py` |
 
 ## How to run it
 
@@ -80,6 +81,11 @@ Full instructions: `demo/README.md`.
 - An earlier remote invoke of the root sample agent failed with
   `EgressPolicyConflict` (409, shown as 500) in the controller logs; local
   `--local` runs were unaffected.
+- **Egress guardrails**: an RAI policy's `egressPolicy` (API `2026-09-01`) is
+  enforced by `foundry-egress-proxy` on the sandbox node, and each decision
+  lands in App Insights as a `NetworkEgressDecision` dependency
+  (`customDimensions.effectiveDecision`: `Allow`, `Deny`, `AuditWouldDeny`).
+  `FOUNDRY_*` and `AGENT_*` env var names are reserved for the platform.
 - **Dashboard caching**: assets use content-hash URLs and `no-cache`; the API
   has an 8 s server cache that the Refresh buttons bypass (`?fresh=true`).
   The Agents tab's **Runtime** field is the live pod state; **Deployment**
