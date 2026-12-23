@@ -1,7 +1,7 @@
 <!-- Copyright (c) Microsoft Corporation.
 Licensed under the MIT License. -->
 
-# Agent Framework Responses agent on BYO AKS
+# Microsoft Foundry hosted agents on a bring-your-own (BYO) AKS cluster
 
 > [!CAUTION]
 > **Preview feature. Not for production use.** Everything in this repository
@@ -14,10 +14,11 @@ Licensed under the MIT License. -->
 > for evaluation and learning only, in non-production subscriptions. See the
 > [Supplemental Terms of Use for Microsoft Azure Previews](https://azure.microsoft.com/support/legal/preview-supplemental-terms/).
 
-This sample deploys a Microsoft Agent Framework hosted agent to a
-customer-managed Azure Kubernetes Service (AKS) cluster connected to a new
-Microsoft Foundry account and project. The agent gives brief responses and
-supports multi-turn conversations.
+This repository runs Microsoft Foundry hosted agents on a customer-managed
+Azure Kubernetes Service (AKS) cluster, across three use cases. The first one
+(this page) deploys a Microsoft Agent Framework hosted agent to the cluster,
+connected to a new Microsoft Foundry account and project. The agent gives
+brief responses and supports multi-turn conversations.
 
 The sample is provided for a preview capability and isn't a production-ready
 deployment template. Review the prerequisites and security configuration
