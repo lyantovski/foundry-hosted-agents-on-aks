@@ -1,0 +1,76 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+#
+# Agent Governance Toolkit (AGT) policy for the governed-ops hosted agent,
+# evaluated in-process with govern() before every action. Baked into the
+# image, so a change needs a new image (azd deploy).
+#
+# The agent classifies each action into a discrete action.type (and, for
+# fetches, action.domain) in classify.py; this policy only matches those
+# values. Notes from testing AGT 4.1.0:
+# - govern() uses conflict_strategy "deny_overrides": every matching rule is
+#   evaluated and any deny wins, so rules must not overlap. Order doesn't matter.
+# - Conditions support ==, !=, in [...] and "and". "not in" and booleans don't
+#   match, so the fetch rules use == / != on action.domain.
+# - require_approval goes to the agent's approval handler (hold or auto-approve,
+#   set by the APPROVAL_MODE environment variable).
+apiVersion: governance.toolkit/v1
+name: governed-ops-policy
+description: >
+  Action-level governance for the governed-ops hosted agent on BYO AKS:
+  user input, shell commands in the sandbox, outbound fetches and a mock
+  email tool. Complements, and doesn't replace, the Foundry network egress
+  guardrail and the Kata VM sandbox.
+# Fail closed: anything not explicitly allowed is denied.
+default_action: deny
+
+rules:
+  # Input screening (agent middleware, before the model sees the message).
+  - name: block-prompt-injection
+    condition: "action.type == 'prompt_injection'"
+    action: deny
+    description: User input classified as a prompt-injection attempt never reaches the model.
+
+  - name: allow-user-input
+    condition: "action.type == 'user_input'"
+    action: allow
+    description: Ordinary user messages are allowed.
+
+  # run_command: same intent as the AGT k8s-agent-sandbox example.
+  - name: block-destructive-commands
+    condition: "action.type == 'destructive'"
+    action: deny
+    description: >
+      Destructive commands (rm -rf, mkfs, dd to devices, fork bombs,
+      pipe-to-shell installers) are blocked before they run.
+
+  - name: block-credential-exfil
+    condition: "action.type == 'credential_exfil'"
+    action: deny
+    description: >
+      Commands that read secrets (secret-like environment variables, /proc/self/environ,
+      credential files) and send them out with curl, wget or nc are blocked.
+
+  - name: allow-shell-exec
+    condition: "action.type == 'shell_exec'"
+    action: allow
+    description: Commands with no higher-risk classification may run in the sandbox.
+
+  # fetch_url: in-process allow-list. The Foundry egress guardrail enforces the
+  # same intent outside the sandbox (allow fox.com, deny cnn.com).
+  - name: allow-approved-fetch
+    condition: "action.type == 'fetch' and action.domain in ['fox.com']"
+    action: allow
+    description: Fetches to fox.com and its subdomains are allowed.
+
+  - name: block-unapproved-fetch
+    condition: "action.type == 'fetch' and action.domain != 'fox.com'"
+    action: deny
+    description: Any other fetch is blocked before a network request is made.
+
+  # send_email (mock tool): human approval required.
+  - name: require-approval-for-email
+    condition: "action.type == 'send_email'"
+    action: require_approval
+    approvers: ["security-team"]
+    description: Outbound email needs a human approval.

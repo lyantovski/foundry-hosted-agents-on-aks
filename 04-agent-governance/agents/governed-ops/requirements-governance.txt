@@ -1,0 +1,6 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+#
+# Installed on top of the locked Agent Framework environment (see Dockerfile).
+# The [core] extra provides agentmesh.governance (govern, GovernanceDenied, audit log).
+agent-governance-toolkit[core]==4.1.0

@@ -29,6 +29,7 @@ egress guardrail demo in `03-egress-guardrail/`.
 | `02-travel-multi-agent/warm-pools/warm-pool-api-guide.md` | Original warm-pool API guide from the AKS hosted-agents product group |
 | `tests/test_demo_*.py` | Unit tests for the dashboard parsing and the agent roles (`python -m unittest`) |
 | `03-egress-guardrail/` | Use case 3, a separate azd project (environment `egress-test`): the `egress-probe` hosted agent and an RAI policy with egress rules (allow fox.com, deny cnn.com) to test network egress guardrails. See `03-egress-guardrail/README.md`; tests in `tests/test_egress_probe.py` |
+| `04-agent-governance/` | Use case 4, a separate azd project (environment `agent-governance`): the `governed-ops` hosted agent governed in-process by the Agent Governance Toolkit (4.1.0, `govern()`), behind the RAI policy `agt-demo-egress`, and a local dashboard (`dashboard/`, Python stdlib, your `az login`) that toggles both layers by creating agent versions and runs 8 scenarios. See `04-agent-governance/README.md`; tests in `tests/test_governed_ops.py` and `tests/test_governance_dashboard.py` |
 
 ## How to run the travel demo (use case 2)
 
@@ -93,6 +94,22 @@ demo (use case 3), follow `03-egress-guardrail/README.md`.
   lands in App Insights as a `NetworkEgressDecision` dependency
   (`customDimensions.effectiveDecision`: `Allow`, `Deny`, `AuditWouldDeny`).
   `FOUNDRY_*` and `AGENT_*` env var names are reserved for the platform.
+- **New agent version without a rebuild**: `POST /agents/{name}/versions`
+  with `{definition, description, metadata}` copied from `versions.latest`
+  (changed env vars or `rai_config`) creates a version in seconds with the same
+  image and agent identity. Use case 4's dashboard toggles guardrails this way.
+- **Agent Governance Toolkit 4.1.0** (`agent-governance-toolkit[core]`,
+  `agentmesh.governance.govern`): `deny_overrides` by default (any matching
+  deny wins, order doesn't matter); conditions support `==`, `!=`, `in [...]`
+  and `and`, but not `not in` or booleans; `require_approval` goes to an
+  `ApprovalHandler`; the audit log is hash-chained. The base package has no
+  `govern()`; install the `[core]` extra.
+- **Agent Framework middleware short-circuit**: the Responses host runs agents
+  with `stream=True`, so agent middleware that answers without the model must
+  set `context.result = ResponseStream(updates, finalizer=AgentResponse.from_updates)`.
+- **Model content filter**: with AGT off, jailbreak prompts are rejected by the
+  `gpt-oss-120b` deployment's `Microsoft.DefaultV2` filter
+  (`JailbreakBlockList`), surfacing as a failed run with `content_filter`.
 - **Dashboard caching**: assets use content-hash URLs and `no-cache`; the API
   has an 8 s server cache that the Refresh buttons bypass (`?fresh=true`).
   The Agents tab's **Runtime** field is the live pod state; **Deployment**
@@ -109,11 +126,12 @@ demo (use case 3), follow `03-egress-guardrail/README.md`.
 
 ## Local-only files (not in git)
 
-`.azure/`, `02-travel-multi-agent/.azure/` and `03-egress-guardrail/.azure/`
-(azd environments), `02-travel-multi-agent/media/capture/node_modules`,
+`.azure/`, `02-travel-multi-agent/.azure/`, `03-egress-guardrail/.azure/` and
+`04-agent-governance/.azure/` (azd environments), `02-travel-multi-agent/media/capture/node_modules`,
 `.edge-profile/` and `.narration/`. Recreate the use-case environments with
-`02-travel-multi-agent/scripts/init-demo-env.ps1` and
-`03-egress-guardrail/scripts/init-env.ps1` if they're missing.
+`02-travel-multi-agent/scripts/init-demo-env.ps1`,
+`03-egress-guardrail/scripts/init-env.ps1` and
+`04-agent-governance/scripts/init-env.ps1` if they're missing.
 
 ## Possible next steps
 

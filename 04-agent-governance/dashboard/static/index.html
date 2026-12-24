@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent governance dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">&#x1F6E1;</span>
+    <div>
+      <h1>Agent governance + egress guardrail</h1>
+      <p class="sub">Use case 4 &middot; Microsoft Foundry hosted agent on BYO AKS &middot; <span class="preview">Preview</span></p>
+    </div>
+  </div>
+  <div class="status" id="status">Loading&hellip;</div>
+  <button id="refresh" class="ghost">Refresh</button>
+</header>
+
+<main>
+  <section class="card" id="layers-card">
+    <h2>Guardrails</h2>
+    <p class="hint">Two independent layers protect the <code>governed-ops</code> agent. Change them here and select
+      <b>Apply</b>: the dashboard updates the RAI policy and creates a new agent version (no image rebuild), then
+      deletes the old sessions so the next request starts a sandbox with the new configuration.</p>
+    <div class="layers">
+      <div class="layer" id="layer-agt">
+        <div class="layer-head"><span class="dot"></span><h3>Agent Governance Toolkit</h3><span class="where">in the agent process</span></div>
+        <p>Checks every user message and tool action against <code>governance-policy.yaml</code> before it runs.</p>
+        <label>Governance mode</label>
+        <div class="seg" data-key="governance_mode">
+          <button data-value="enforce">Enforce</button><button data-value="audit">Audit</button><button data-value="off">Off</button>
+        </div>
+        <label>Approvals (<code>require_approval</code>)</label>
+        <div class="seg" data-key="approval_mode">
+          <button data-value="hold">Hold for approval</button><button data-value="auto">Auto-approve</button>
+        </div>
+      </div>
+      <div class="arrow">&rarr;</div>
+      <div class="layer" id="layer-egress">
+        <div class="layer-head"><span class="dot"></span><h3>Foundry egress guardrail</h3><span class="where">foundry-egress-proxy, outside the sandbox</span></div>
+        <p>RAI policy <code id="policy-name">&hellip;</code>: <span id="policy-rules">&hellip;</span></p>
+        <label>Egress mode</label>
+        <div class="seg" data-key="egress_mode">
+          <button data-value="Enforced">Enforced</button><button data-value="Audit">Audit</button><button data-value="Off">Off (detached)</button>
+        </div>
+      </div>
+    </div>
+    <div class="apply-row">
+      <button id="apply" class="primary" disabled>Apply</button>
+      <button id="revert" class="ghost" disabled>Revert</button>
+      <span id="pending" class="hint"></span>
+    </div>
+    <ul id="apply-log" class="log"></ul>
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h2>Scenarios</h2>
+      <div><button id="run-all" class="primary">Run all</button></div>
+    </div>
+    <p class="hint">Direct scenarios send <code>/tool &lt;name&gt; &lt;json&gt;</code>: the agent runs the tool without the
+      model (fast, no tokens) but still through input screening, the AGT check and the egress proxy. Scenarios marked
+      <span class="tag">model</span> go through <code>gpt-oss-120b</code>. <b>Expected</b> is computed for the active configuration.</p>
+    <div id="scenarios" class="grid"></div>
+    <div class="prompt">
+      <input id="prompt" placeholder="Ask the agent anything, e.g. Fetch https://www.foxnews.com and run 'df -h'">
+      <button id="send" class="primary">Send to agent</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h2>Request log</h2>
+      <div><button id="clear-history" class="ghost">Clear</button></div>
+    </div>
+    <table class="tbl" id="history">
+      <thead><tr><th>Time</th><th>Request</th><th>Ver</th><th>Config</th><th>Expected</th><th>Result</th><th>Decided by</th><th>Rule</th><th>HTTP</th><th>Latency</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <pre id="detail" class="detail hidden"></pre>
+  </section>
+
+  <section class="card two">
+    <div>
+      <div class="row-head"><h2>Runtime</h2><button id="reset" class="ghost">Delete sessions</button></div>
+      <h3>Sandbox pods <span class="hint">(Kata VM, AKS sandbox pool)</span></h3>
+      <table class="tbl" id="pods"><thead><tr><th>Pod</th><th>Version</th><th>Session</th><th>Phase</th><th>Runtime</th></tr></thead><tbody></tbody></table>
+      <h3>Sessions</h3>
+      <table class="tbl" id="sessions"><thead><tr><th>Session</th><th>Version</th><th>Status</th></tr></thead><tbody></tbody></table>
+      <h3>Agent versions</h3>
+      <table class="tbl" id="versions"><thead><tr><th>Version</th><th>Governance</th><th>Approval</th><th>Egress</th><th>Created</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div>
+      <div class="row-head">
+        <h2>Decisions <span class="hint">(Application Insights)</span></h2>
+        <div>
+          <select id="minutes"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="240">4 hours</option></select>
+          <button id="load-decisions" class="ghost">Load</button>
+        </div>
+      </div>
+      <p class="hint">"Governance decision" spans come from AGT in the agent; "Network egress decision" spans come from the egress proxy. Telemetry takes 2&ndash;3 minutes to arrive.
+        <label><input type="checkbox" id="hide-input" checked> Hide allowed input checks</label>
+        <span id="decisions-status" class="hint"></span></p>
+      <div class="scroll"><table class="tbl" id="decisions"><thead><tr><th>Time</th><th>Layer</th><th>Decision</th><th>Target</th><th>Rule</th><th>Mode</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+<footer>Demo UI for the foundry-hosted-agents-on-aks repository. Preview feature, not for production use. Runs locally with your Azure CLI sign-in.</footer>
+<script src="app.js"></script>
+</body>
+</html>

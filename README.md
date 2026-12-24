@@ -26,17 +26,18 @@ before deploying it.
 
 ## Use cases
 
-The repository contains three use cases that share one Foundry project and one
+The repository contains four use cases that share one Foundry project and one
 AKS cluster. Start with use case 1: it creates the AKS cluster (optional
 scripts), provisions the Foundry project and model, and connects the cluster.
-Use cases 2 and 3 are separate azd projects that deploy more agents into that
-same project and cluster.
+Use cases 2, 3 and 4 are separate azd projects that deploy more agents into
+that same project and cluster.
 
 | # | Use case | Folder | What it shows |
 |---|---|---|---|
 | 1 | **Single agent** (this page) | repository root: `azure.yaml`, `src/`, `provision_aks.*` | Prepare the AKS cluster, provision Foundry, deploy and invoke one hosted agent |
 | 2 | **Travel multi-agent flow** | [`02-travel-multi-agent/`](02-travel-multi-agent/README.md) | An orchestrator calling three specialist hosted agents, an in-cluster dashboard, narrated walkthrough videos and a warm-pool guide |
 | 3 | **Egress guardrail demo** | [`03-egress-guardrail/`](03-egress-guardrail/README.md) | A network egress guardrail (RAI policy) that lets a hosted agent reach fox.com but blocks cnn.com, with traces and screenshots |
+| 4 | **Agent governance + egress** | [`04-agent-governance/`](04-agent-governance/README.md) | Agent Governance Toolkit policies on an Agent Framework hosted agent's input and tools (commands, fetches, approvals, prompt injection), layered on an egress guardrail, with a dashboard to switch each layer on and off and watch every request |
 
 ```text
 <repo root>                  use case 1: provisions the shared Foundry project + AKS connection
@@ -44,11 +45,12 @@ same project and cluster.
 ├── provision_aks.ps1/.sh    optional AKS cluster and sandbox pool setup
 ├── 02-travel-multi-agent/   use case 2: own azd project (environment "travel-demo")
 ├── 03-egress-guardrail/     use case 3: own azd project (environment "egress-test")
-└── tests/                   offline unit tests for all three
+├── 04-agent-governance/     use case 4: own azd project (environment "agent-governance") + local dashboard
+└── tests/                   offline unit tests for all use cases
 ```
 
-Use cases 2 and 3 copy the project, registry and cluster values from the root
-azd environment with their `init-*` scripts, so run them only after `azd
+Use cases 2, 3 and 4 copy the project, registry and cluster values from the
+root azd environment with their `init-*` scripts, so run them only after `azd
 provision` and `azd deploy` have succeeded here.
 
 > [!IMPORTANT]
@@ -396,6 +398,11 @@ into the same Foundry project and cluster:
   with a network egress guardrail (RAI policy) that allows fox.com and denies
   cnn.com, tested in Audit and Enforced modes, with the decisions shown in
   Application Insights and Foundry traces.
+- **[Agent governance + egress](04-agent-governance/README.md)**: an Agent
+  Framework hosted agent whose input and tools are governed in-process by the
+  Agent Governance Toolkit, behind an egress guardrail, with a local dashboard
+  that switches each layer on and off, runs attack scenarios and shows which
+  layer stopped each request.
 
 ## Next steps
 
