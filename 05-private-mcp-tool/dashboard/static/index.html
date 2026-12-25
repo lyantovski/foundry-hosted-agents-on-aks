@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- Copyright (c) Microsoft Corporation. Licensed under the MIT License. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private MCP tool dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">&#x1F512;</span>
+    <div>
+      <h1>Private MCP tool: AGT + egress allow-list</h1>
+      <p class="sub">Use case 5 &middot; Microsoft Foundry hosted agent on BYO AKS &middot; <span class="preview">Preview</span></p>
+    </div>
+  </div>
+  <div class="status" id="status">Loading&hellip;</div>
+  <button id="refresh" class="ghost">Refresh</button>
+</header>
+
+<main>
+  <section class="card" id="arch-card">
+    <h2>Architecture</h2>
+    <p class="hint">Each MCP tool call is checked twice: by the Agent Governance Toolkit inside the agent (which tool,
+      which arguments), then by Foundry's egress proxy outside the sandbox (which host). The MCP server has no public
+      access: only the private endpoint in the peered tools network serves it.</p>
+    <svg id="arch" viewBox="0 0 1240 330" role="img" aria-label="Architecture diagram">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9aa4bf"/></marker>
+        <marker id="arx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+      </defs>
+      <!-- client and Foundry -->
+      <rect class="box" x="10" y="120" width="130" height="70" rx="8"/>
+      <text class="t" x="75" y="148" text-anchor="middle">Dashboard /</text>
+      <text class="t" x="75" y="166" text-anchor="middle">client</text>
+      <rect class="box foundry" x="170" y="110" width="150" height="90" rx="8"/>
+      <text class="t" x="245" y="138" text-anchor="middle">Microsoft Foundry</text>
+      <text class="s" x="245" y="156" text-anchor="middle">project endpoint</text>
+      <text class="s" x="245" y="172" text-anchor="middle">agent order-assistant</text>
+      <text class="s" x="245" y="188" text-anchor="middle">RAI policy (egress rules)</text>
+      <line class="ln" x1="140" y1="155" x2="168" y2="155" marker-end="url(#ar)"/>
+      <!-- AKS -->
+      <rect class="zone" x="350" y="20" width="440" height="290" rx="12"/>
+      <text class="z" x="365" y="42">AKS cluster (BYO) &middot; sandbox pool &middot; AKS-managed VNet 10.224.0.0/12</text>
+      <rect class="box pod" x="370" y="60" width="230" height="160" rx="8"/>
+      <text class="t" x="485" y="82" text-anchor="middle">order-assistant sandbox pod</text>
+      <text class="s" x="485" y="98" text-anchor="middle">Kata VM isolation</text>
+      <rect class="box inner" x="385" y="108" width="200" height="40" rx="6"/>
+      <text class="s" x="485" y="125" text-anchor="middle">Agent Framework agent</text>
+      <text class="s" x="485" y="140" text-anchor="middle">gpt-oss model client + MCP client</text>
+      <rect id="arch-agt" class="box inner layer-agt" x="385" y="158" width="200" height="50" rx="6"/>
+      <text class="t" x="485" y="178" text-anchor="middle">AGT govern()</text>
+      <text class="s" x="485" y="196" text-anchor="middle">read allow &#183; cancel approval &#183; delete deny</text>
+      <rect id="arch-proxy" class="box layer-egress" x="630" y="100" width="145" height="110" rx="8"/>
+      <text class="t" x="702" y="126" text-anchor="middle">foundry-egress-</text>
+      <text class="t" x="702" y="143" text-anchor="middle">proxy</text>
+      <text class="s" x="702" y="162" text-anchor="middle">allow-list</text>
+      <text class="s" x="702" y="177" text-anchor="middle">default Deny</text>
+      <text class="s" id="arch-proxy-mode" x="702" y="196" text-anchor="middle">Enforced</text>
+      <line class="ln" x1="320" y1="155" x2="368" y2="155" marker-end="url(#ar)"/>
+      <line class="ln" x1="600" y1="150" x2="628" y2="150" marker-end="url(#ar)"/>
+      <rect class="box" x="385" y="240" width="390" height="50" rx="6"/>
+      <text class="s" x="580" y="262" text-anchor="middle">Application Insights: "Governance decision" (AGT) and</text>
+      <text class="s" x="580" y="278" text-anchor="middle">"Network egress decision" (proxy) spans in one trace</text>
+      <!-- model -->
+      <rect class="box foundry" x="820" y="20" width="240" height="56" rx="8"/>
+      <text class="t" x="940" y="44" text-anchor="middle">Model gpt-oss-120b</text>
+      <text class="s" x="940" y="62" text-anchor="middle">&lt;account&gt;/openai/* (foundry-model rule)</text>
+      <path id="arch-model-link" class="ln" d="M775,115 C800,80 805,55 818,50" marker-end="url(#ar)"/>
+      <!-- tools VNet -->
+      <rect class="zone tools" x="820" y="100" width="410" height="210" rx="12"/>
+      <text class="z" x="835" y="122">Tools VNet 10.100.0.0/24 (peered) &middot; private DNS</text>
+      <rect class="box" x="840" y="140" width="130" height="60" rx="6"/>
+      <text class="s" x="905" y="164" text-anchor="middle">private endpoint</text>
+      <text class="t" x="905" y="182" text-anchor="middle">10.100.0.7</text>
+      <rect class="box mcp" x="1000" y="135" width="215" height="120" rx="8"/>
+      <text class="t" x="1107" y="158" text-anchor="middle">MCP server (/mcp)</text>
+      <text class="s" x="1107" y="174" text-anchor="middle">Azure Functions Flex</text>
+      <text class="s" x="1107" y="194" text-anchor="middle">get_order_details &#183; list_orders</text>
+      <text class="s" x="1107" y="210" text-anchor="middle">cancel_order</text>
+      <text class="s danger" x="1107" y="226" text-anchor="middle">delete_order (dangerous)</text>
+      <text class="s" x="1107" y="244" text-anchor="middle">private storage (identity)</text>
+      <path id="arch-tool-link" class="ln" d="M775,170 L838,170" marker-end="url(#ar)"/>
+      <text class="s" x="806" y="190" text-anchor="middle">peering</text>
+      <line class="ln" x1="970" y1="170" x2="998" y2="170" marker-end="url(#ar)"/>
+      <!-- internet -->
+      <text class="s danger" x="1107" y="292" text-anchor="middle">Internet &#8594; public site: 403 Ip Forbidden</text>
+      <line class="ln bad" x1="1107" y1="280" x2="1107" y2="258" marker-end="url(#arx)"/>
+    </svg>
+  </section>
+
+  <section class="card" id="layers-card">
+    <h2>Guardrails</h2>
+    <p class="hint">Change the layers here and select <b>Apply</b>. AGT modes are agent environment variables, so they create a new agent
+      version (same image, no rebuild). Egress rules and mode are in the RAI policy and need only a new session; switching egress
+      Off detaches the policy (new version). Apply then deletes the old sessions so the next request starts a sandbox with the new configuration.</p>
+    <div class="layers">
+      <div class="layer" id="layer-agt">
+        <div class="layer-head"><span class="dot"></span><h3>Agent Governance Toolkit</h3><span class="where">in the agent process</span></div>
+        <p>Decides per MCP tool: reads allowed, <code>cancel_order</code> needs approval, <code>delete_order</code> denied.</p>
+        <label>Governance mode</label>
+        <div class="seg" data-key="governance_mode">
+          <button data-value="enforce">Enforce</button><button data-value="audit">Audit</button><button data-value="off">Off</button>
+        </div>
+        <label>Approvals (<code>cancel_order</code>)</label>
+        <div class="seg" data-key="approval_mode">
+          <button data-value="hold">Hold for approval</button><button data-value="auto">Auto-approve</button>
+        </div>
+      </div>
+      <div class="arrow">&rarr;</div>
+      <div class="layer" id="layer-egress">
+        <div class="layer-head"><span class="dot"></span><h3>Foundry egress allow-list</h3><span class="where">foundry-egress-proxy, outside the sandbox</span></div>
+        <p>RAI policy <code id="policy-name">&hellip;</code>, default <b>Deny</b>: <span id="policy-rules">&hellip;</span></p>
+        <label>Egress mode</label>
+        <div class="seg" data-key="egress_mode">
+          <button data-value="Enforced">Enforced</button><button data-value="Audit">Audit</button><button data-value="Off">Off (detached)</button>
+        </div>
+        <label>Private MCP tool host</label>
+        <div class="seg" data-key="tool_rule">
+          <button data-value="Allow">Allow</button><button data-value="Deny">Deny</button>
+        </div>
+        <label>Model path (<code>/openai/*</code>)</label>
+        <div class="seg" data-key="model_rule">
+          <button data-value="on">Allow</button><button data-value="off">Not in the list</button>
+        </div>
+      </div>
+    </div>
+    <div class="apply-row">
+      <button id="apply" class="primary" disabled>Apply</button>
+      <button id="revert" class="ghost" disabled>Revert</button>
+      <span id="pending" class="hint"></span>
+    </div>
+    <ul id="apply-log" class="log"></ul>
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h2>Scenarios</h2>
+      <div><button id="run-all" class="primary">Run all</button></div>
+    </div>
+    <p class="hint">Direct scenarios send <code>/tool &lt;name&gt; &lt;json&gt;</code>: the agent calls the MCP tool without the
+      model, still through AGT and the egress proxy. Scenarios marked <span class="tag">model</span> go through
+      <code>gpt-oss-120b</code>. <b>Expected</b> is computed for the active configuration. Cancel and delete change
+      the demo data for 10 minutes.</p>
+    <div id="scenarios" class="grid"></div>
+    <div class="prompt">
+      <input id="prompt" placeholder="Ask the agent anything, e.g. Which orders do you know, and cancel order 42">
+      <button id="send" class="primary">Send to agent</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h2>Request log</h2>
+      <div><button id="clear-history" class="ghost">Clear</button></div>
+    </div>
+    <table class="tbl" id="history">
+      <thead><tr><th>Time</th><th>Request</th><th>Ver</th><th>Config</th><th>Expected</th><th>Result</th><th>Decided by</th><th>Rule</th><th>HTTP</th><th>Latency</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <pre id="detail" class="detail hidden"></pre>
+  </section>
+
+  <section class="card two">
+    <div>
+      <div class="row-head"><h2>Runtime</h2><button id="reset" class="ghost">Delete sessions</button></div>
+      <h3>Sandbox pods <span class="hint">(Kata VM, AKS sandbox pool)</span></h3>
+      <table class="tbl" id="pods"><thead><tr><th>Pod</th><th>Version</th><th>Session</th><th>Phase</th><th>Runtime</th></tr></thead><tbody></tbody></table>
+      <h3>Sessions</h3>
+      <table class="tbl" id="sessions"><thead><tr><th>Session</th><th>Version</th><th>Status</th></tr></thead><tbody></tbody></table>
+      <h3>Agent versions</h3>
+      <table class="tbl" id="versions"><thead><tr><th>Version</th><th>Governance</th><th>Approval</th><th>Egress</th><th>Created</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div>
+      <div class="row-head">
+        <h2>Decisions <span class="hint">(Application Insights)</span></h2>
+        <div>
+          <select id="minutes"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="240">4 hours</option></select>
+          <button id="load-decisions" class="ghost">Load</button>
+        </div>
+      </div>
+      <p class="hint">"Governance decision" spans come from AGT in the agent; "Network egress decision" spans come from the egress proxy (Foundry's own project calls are hidden). Telemetry takes 1&ndash;3 minutes to arrive.
+        <span id="decisions-status" class="hint"></span></p>
+      <div class="scroll"><table class="tbl" id="decisions"><thead><tr><th>Time</th><th>Layer</th><th>Decision</th><th>Target</th><th>Rule</th><th>Mode</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+<footer>Demo UI for the foundry-hosted-agents-on-aks repository. Preview feature, not for production use. No sign-in of its own: reach it only with kubectl port-forward (in AKS) or on localhost.</footer>
+<script src="app.js"></script>
+</body>
+</html>

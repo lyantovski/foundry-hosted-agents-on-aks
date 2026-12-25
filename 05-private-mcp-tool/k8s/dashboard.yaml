@@ -1,0 +1,148 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+#
+# Private MCP tool dashboard (use case 5) in its own namespace. The
+# deploy-dashboard script replaces the __PLACEHOLDER__ values.
+#
+# The Service is ClusterIP only: reach the UI with kubectl port-forward. Don't
+# expose it. The dashboard has no sign-in of its own, and its managed identity
+# can change the egress allow-list, create agent versions and invoke the agent.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: private-mcp
+  labels:
+    app.kubernetes.io/part-of: private-mcp-demo
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-dashboard
+  namespace: private-mcp
+  annotations:
+    azure.workload.identity/client-id: "__CLIENT_ID__"
+    azure.workload.identity/tenant-id: "__TENANT_ID__"
+---
+# Read-only access to pods, to list the agent's sandbox pods in the
+# Foundry-managed namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-dashboard-pod-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-dashboard-pod-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mcp-dashboard-pod-reader
+subjects:
+  - kind: ServiceAccount
+    name: mcp-dashboard
+    namespace: private-mcp
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-dashboard
+  namespace: private-mcp
+data:
+  FOUNDRY_PROJECT_ENDPOINT: "__FOUNDRY_PROJECT_ENDPOINT__"
+  MCP_RAI_POLICY_ID: "__MCP_RAI_POLICY_ID__"
+  MCP_TOOL_HOST: "__MCP_TOOL_HOST__"
+  APPLICATIONINSIGHTS_RESOURCE_ID: "__APPLICATIONINSIGHTS_RESOURCE_ID__"
+  AKS_RESOURCE_ID: "__AKS_RESOURCE_ID__"
+  DASHBOARD_AGENT_NAME: "order-assistant"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-dashboard
+  namespace: private-mcp
+  labels:
+    app.kubernetes.io/name: mcp-dashboard
+    app.kubernetes.io/part-of: private-mcp-demo
+spec:
+  # One replica: the request log lives in memory.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-dashboard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-dashboard
+        app.kubernetes.io/part-of: private-mcp-demo
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: mcp-dashboard
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          # Keep the sandbox pool free for agent sessions when possible.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: agents.ai.azure.com/sandbox-node
+                    operator: DoesNotExist
+      containers:
+        - name: dashboard
+          image: "__IMAGE__"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8090
+          envFrom:
+            - configMapRef:
+                name: mcp-dashboard
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-dashboard
+  namespace: private-mcp
+  labels:
+    app.kubernetes.io/name: mcp-dashboard
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mcp-dashboard
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

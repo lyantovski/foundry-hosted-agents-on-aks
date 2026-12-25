@@ -1,0 +1,146 @@
+[
+  {
+    "id": "intro",
+    "title": "A private MCP tool, governed twice",
+    "body": "A dashboard running as a pod in its own namespace, managing one Foundry hosted agent: order-assistant.",
+    "speech": "Hi! In this demo, an AI agent manages customer orders through an MCP tool that lives on a private network. This dashboard runs as a pod in its own namespace on our A K S cluster, and it controls one Microsoft Foundry hosted agent, called order assistant."
+  },
+  {
+    "id": "architecture",
+    "title": "The architecture",
+    "body": "Foundry routes each session to a sandbox pod on AKS. The MCP server is reachable only through a private endpoint in a peered network.",
+    "speech": "Here's the architecture. A request comes in through the Foundry project endpoint, and Foundry runs the agent in a Kata-isolated sandbox pod on our cluster. The MCP server runs on Azure Functions, with no public access at all. Its only door is a private endpoint, in a tools network that's peered with the cluster's network."
+  },
+  {
+    "id": "two-checks",
+    "title": "Two independent checks",
+    "body": "AGT inside the agent decides which tool may run; the egress proxy outside the sandbox decides which host may be reached.",
+    "speech": "Every tool call is checked twice. First, the Agent Governance Toolkit, inside the agent, decides which tool may run: reads are allowed, cancelling an order needs a human approval, and deleting an order is never allowed. Then Foundry's egress proxy, outside the sandbox, decides which hosts the sandbox may reach. It's an allow list: the model, and the private tool."
+  },
+  {
+    "id": "toggles",
+    "title": "The switches",
+    "body": "AGT modes create a new agent version; egress rules only need a new session. Apply deletes the old sessions.",
+    "speech": "These switches control both layers. The toolkit's modes create a new agent version, with no image rebuild. The egress rules live in the guardrail policy, so they only need a new session. Apply deletes the old sessions, and the next request starts a fresh sandbox."
+  },
+  {
+    "id": "read",
+    "title": "Read an order",
+    "body": "AGT allows reads; the proxy allows the private host; the private server answers.",
+    "speech": "Let's start with everything on. Reading an order: the toolkit allows it, the egress proxy allows the private host, and the order service answers over the private network."
+  },
+  {
+    "id": "cancel",
+    "title": "Cancel an order",
+    "body": "approve-cancellations: the call is held for a human approval. Nothing is sent.",
+    "speech": "Cancelling an order needs a human approval, so the toolkit holds it. Nothing is sent to the order service."
+  },
+  {
+    "id": "delete",
+    "title": "Delete an order",
+    "body": "block-order-deletion: denied inside the agent, before any network request.",
+    "speech": "And deleting an order, the dangerous one, is denied outright, inside the agent, before any network request is made."
+  },
+  {
+    "id": "model-delete",
+    "title": "Through the model",
+    "body": "The model decides to call delete_order; the same AGT rule stops it.",
+    "speech": "The same rule applies when the model decides to call the tool. We ask it to delete the order, the model calls delete order, and the toolkit stops it."
+  },
+  {
+    "id": "detail",
+    "title": "What the agent returned",
+    "body": "The AGT decision, the rule, and the hash of its audit-log entry.",
+    "speech": "Every row keeps what the agent returned: the toolkit's decision, the rule, and the hash of its audit log entry."
+  },
+  {
+    "id": "auto",
+    "title": "Auto-approve",
+    "body": "APPROVAL_MODE=auto: a new agent version. Cancellations go through; deletion is still denied.",
+    "speech": "Now let's switch approvals to automatic. That's a new agent version, without a rebuild."
+  },
+  {
+    "id": "auto-cancel",
+    "title": "Cancel, approved",
+    "body": "The cancellation is approved and reaches the private order service.",
+    "speech": "The cancellation is approved now, and it reaches the private order service."
+  },
+  {
+    "id": "auto-delete",
+    "title": "Delete, still denied",
+    "body": "An approval doesn't help: the delete rule is a deny.",
+    "speech": "But deleting is still denied. An approval doesn't help, because the rule says deny."
+  },
+  {
+    "id": "agt-off",
+    "title": "Switch the toolkit off",
+    "body": "GOVERNANCE_MODE=off: no in-process checks at all.",
+    "speech": "What if the agent had no in-process governance at all? Let's switch the toolkit off."
+  },
+  {
+    "id": "off-delete",
+    "title": "Now the delete goes through",
+    "body": "Nothing inside the agent stops it, and the network allows the host. The order is deleted.",
+    "speech": "Now the delete goes straight through, and the order is gone. The network allows the host, and it can't tell a read from a delete: every MCP call is the same post to the same address."
+  },
+  {
+    "id": "tool-deny",
+    "title": "Deny the tool's host",
+    "body": "The egress rule for the private tool is now Deny. No new version: only a new session.",
+    "speech": "So let's use the network layer instead, and deny the tool's host in the egress allow list. That's only a rule change, so no new version is needed."
+  },
+  {
+    "id": "deny-read",
+    "title": "Blocked by the egress proxy",
+    "body": "Even a read is refused with HTTP 403 before it leaves the cluster.",
+    "speech": "Now even a read is refused by the egress proxy, with a four oh three, before it leaves the cluster. The network layer is all or nothing for that host."
+  },
+  {
+    "id": "model-rule",
+    "title": "Forget the model path",
+    "body": "Back to AGT enforce and the tool allowed, but the model path is left out of the allow-list.",
+    "speech": "One more lesson. We turn the toolkit back on, allow the tool again, but leave the model endpoint out of the allow list."
+  },
+  {
+    "id": "model-blocked",
+    "title": "The model call is denied",
+    "body": "With default Deny, the model endpoint must be in the allow-list too.",
+    "speech": "Now the model call itself is denied by the egress proxy. With a default deny allow list, you have to allow the model endpoint too."
+  },
+  {
+    "id": "direct-ok",
+    "title": "The tool still works",
+    "body": "A direct tool call doesn't need the model, so it reaches the private server.",
+    "speech": "A direct tool call doesn't need the model, so it still reaches the private server."
+  },
+  {
+    "id": "restore",
+    "title": "Back to normal",
+    "body": "AGT enforce and hold, model and tool allowed.",
+    "speech": "Let's put everything back to normal."
+  },
+  {
+    "id": "runtime",
+    "title": "Under the hood",
+    "body": "The sandbox pod with Kata VM isolation, and every configuration recorded as an agent version.",
+    "speech": "Under the hood: the agent's sandbox pod, with Kata virtual machine isolation, and every toolkit configuration we tried, recorded as an agent version."
+  },
+  {
+    "id": "decisions",
+    "title": "Decisions in Application Insights",
+    "body": "AGT decisions per tool from inside the agent, and egress decisions per host from the proxy.",
+    "speech": "And the decisions from Application Insights. The toolkit's decisions, per tool, from inside the agent. And the egress decisions, per host, from the proxy."
+  },
+  {
+    "id": "cleanup",
+    "title": "Clean up",
+    "body": "Delete the sessions, and the sandbox goes away.",
+    "speech": "When we're done, delete the sessions, and the sandbox goes away."
+  },
+  {
+    "id": "outro",
+    "title": "That's the demo",
+    "body": "A private network for the tool, an allow-list for the network, and a policy for every tool call.",
+    "speech": "So that's it. A private network keeps the tool off the internet. The egress allow list decides which hosts the agent can reach. And the Agent Governance Toolkit decides which tool calls it may make. Three layers, for a Foundry hosted agent on your own A K S cluster."
+  }
+]

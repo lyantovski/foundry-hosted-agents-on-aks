@@ -1,0 +1,42 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+#
+# Agent Governance Toolkit (AGT) policy for the order-assistant agent,
+# evaluated in-process with govern() before every call to the private MCP
+# server. Baked into the image, so a change needs a new image (deploy.ps1).
+#
+# Each MCP call becomes an action whose type is the MCP tool name. The egress
+# guardrail can only allow or deny the MCP server's host (every call is
+# POST /mcp); this policy decides per tool. Notes from testing AGT 4.1.0:
+# govern() uses deny_overrides (any matching deny wins, so rules must not
+# overlap) and conditions support ==, !=, in [...] and "and".
+apiVersion: governance.toolkit/v1
+name: order-assistant-policy
+description: >
+  Tool-level governance for the order-assistant hosted agent: reads are
+  allowed, cancelling an order needs a human approval, deleting an order is
+  never allowed. Complements the Foundry egress allow-list, which controls
+  whether the private MCP server can be reached at all.
+# Fail closed: a tool this policy doesn't know is denied.
+default_action: deny
+
+rules:
+  - name: allow-read-tools
+    condition: "action.type in ['get_order_details', 'list_orders']"
+    action: allow
+    description: Reading orders is allowed.
+
+  - name: approve-cancellations
+    condition: "action.type == 'cancel_order'"
+    action: require_approval
+    approvers: ["order-desk-lead"]
+    description: >
+      Cancelling an order changes customer data, so a person approves it
+      (APPROVAL_MODE=hold keeps it pending, auto approves it).
+
+  - name: block-order-deletion
+    condition: "action.type == 'delete_order'"
+    action: deny
+    description: >
+      Deleting an order destroys its history and can't be undone. The agent
+      may never do it, whatever the approval mode.

@@ -69,6 +69,16 @@ session in an isolated **sandbox pod** on your AKS sandbox node pool. The agents
 call the **gpt-oss-120b** model deployment with their own identities. The chips
 show which agents have sessions and how many sandboxes run for each.
 
+#### Architecture
+
+![Architecture diagram on the Overview tab](images/00-architecture.png)
+
+At the bottom, the Overview tab shows the full architecture: the
+browser reaches the dashboard pod by port-forward; the dashboard calls Foundry
+Agent Service, which runs `travel-concierge` in a Kata VM sandbox pod; the
+concierge calls each specialist through Foundry, so each specialist runs in
+its own sandbox with its own identity; and every agent calls `gpt-oss-120b`.
+
 #### The agent team
 
 ![Agent team](screenshots/03-agent-team.png)

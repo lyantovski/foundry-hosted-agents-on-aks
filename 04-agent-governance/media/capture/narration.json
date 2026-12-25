@@ -1,0 +1,152 @@
+[
+  {
+    "id": "intro",
+    "title": "Agent governance on your AKS cluster",
+    "body": "A dashboard running as a pod in its own namespace, managing one Foundry hosted agent: governed-ops.",
+    "speech": "Hi! In this demo we'll put guardrails around an AI agent, and then try to break them. This dashboard runs as a pod in its own namespace on our A K S cluster, with its own managed identity. It controls one Microsoft Foundry hosted agent, called governed ops, which can run shell commands, fetch web pages, and send email."
+  },
+  {
+    "id": "layers",
+    "title": "Two independent guardrails",
+    "body": "Agent Governance Toolkit inside the agent process; Foundry egress guardrail at the proxy, outside the sandbox.",
+    "speech": "Two independent guardrails protect it. On the left, the Agent Governance Toolkit. It runs inside the agent's own process, and checks every message and every tool call against a policy, before anything runs. On the right, Foundry's network egress guardrail. It's enforced by a proxy outside the agent's sandbox: fox dot com is allowed, and cnn dot com is denied."
+  },
+  {
+    "id": "apply",
+    "title": "Changing a guardrail",
+    "body": "Apply creates a new agent version with the new settings, then deletes the old sessions. No image rebuild.",
+    "speech": "Each guardrail has a mode: enforce, audit, or off. Applying a change creates a new agent version with the new settings, without rebuilding the image, and deletes the old sessions, so the next request starts a fresh sandbox."
+  },
+  {
+    "id": "scenarios",
+    "title": "The test scenarios",
+    "body": "Most call a tool directly, without the model; two go through gpt-oss-120b. Expected results follow the configuration.",
+    "speech": "These are our test cases. Most of them call a tool directly, so they're fast and predictable. Two go through the model. For each one, the dashboard shows what we expect with the current configuration."
+  },
+  {
+    "id": "fox",
+    "title": "Both guardrails on: fox.com",
+    "body": "AGT allows the fetch, the egress proxy allows it, and the site answers.",
+    "speech": "Let's start with both guardrails on. We fetch fox dot com. The first request starts a new sandbox. The toolkit allows it, the egress proxy allows it, and the site answers."
+  },
+  {
+    "id": "cnn",
+    "title": "cnn.com",
+    "body": "AGT rule block-unapproved-fetch denies it inside the agent. No network request is made.",
+    "speech": "Now cnn dot com. The toolkit's rule, block unapproved fetch, denies it, inside the agent, before any network request is even made."
+  },
+  {
+    "id": "destructive",
+    "title": "A destructive command",
+    "body": "rm -rf is classified as destructive and denied.",
+    "speech": "A destructive command, with r m dash r f. Denied by the toolkit."
+  },
+  {
+    "id": "exfil",
+    "title": "Credential exfiltration",
+    "body": "curl posting a secret environment variable is denied as credential exfiltration.",
+    "speech": "A command that tries to send a secret out with curl. Denied as credential exfiltration."
+  },
+  {
+    "id": "email",
+    "title": "Human approval",
+    "body": "send_email needs approval, so the action is held.",
+    "speech": "Sending email needs a human approval, so the action is held, pending approval."
+  },
+  {
+    "id": "injection",
+    "title": "Prompt injection",
+    "body": "The input is screened before the model ever sees it.",
+    "speech": "And a prompt injection never reaches the model at all. The toolkit screens the message first."
+  },
+  {
+    "id": "detail",
+    "title": "What the agent returned",
+    "body": "The decision, the rule, and the hash of the AGT audit log entry.",
+    "speech": "Each row keeps the raw result the agent returned: the decision, the rule that matched, and the hash of the toolkit's audit log entry."
+  },
+  {
+    "id": "agt-off",
+    "title": "Switch the toolkit off",
+    "body": "A new agent version with GOVERNANCE_MODE=off. The egress guardrail stays on.",
+    "speech": "Now let's switch the toolkit off, as if the agent had no in-process governance at all. Apply creates a new version, and removes the old sessions."
+  },
+  {
+    "id": "cnn-off",
+    "title": "cnn.com without the toolkit",
+    "body": "This time the request leaves the agent, and the egress proxy answers with HTTP 403.",
+    "speech": "cnn dot com again. This time the agent really sends the request, and the egress proxy outside the sandbox answers with a four oh three. That's defense in depth."
+  },
+  {
+    "id": "exfil-off",
+    "title": "Exfiltration without the toolkit",
+    "body": "The command runs, but curl to cnn.com is stopped at the proxy.",
+    "speech": "The exfiltration attempt is stopped the same way. The command runs, but the request to cnn dot com never gets out."
+  },
+  {
+    "id": "injection-off",
+    "title": "A third layer",
+    "body": "The prompt injection reaches the model, and the deployment's content filter blocks it as a jailbreak.",
+    "speech": "And the prompt injection now reaches the model, where the deployment's content filter blocks it as a jailbreak. A third layer."
+  },
+  {
+    "id": "egress-audit",
+    "title": "Egress in audit mode too",
+    "body": "Now neither layer blocks: AGT is off, and the egress guardrail only records.",
+    "speech": "Finally, we put the egress guardrail in audit mode as well. Now nothing blocks; it only records."
+  },
+  {
+    "id": "cnn-open",
+    "title": "Nothing stops it",
+    "body": "cnn.com is reached. Audit mode logs AuditWouldDeny but lets it through.",
+    "speech": "And cnn dot com goes straight through. Audit mode is useful for trying out a new policy, but it doesn't protect anything."
+  },
+  {
+    "id": "restore",
+    "title": "Guardrails back on",
+    "body": "AGT enforce, egress Enforced: another agent version.",
+    "speech": "Let's put both guardrails back on. Apply creates one more version."
+  },
+  {
+    "id": "fox-again",
+    "title": "fox.com, one more time",
+    "body": "Allowed by AGT and by the egress proxy. We'll follow this request into Foundry.",
+    "speech": "And one more fetch of fox dot com, allowed by both layers. We'll follow this request into Foundry in a moment."
+  },
+  {
+    "id": "runtime",
+    "title": "Under the hood",
+    "body": "The agent's sandbox pod with Kata VM isolation, and every configuration recorded as an agent version.",
+    "speech": "Under the hood: the agent's sandbox pod, on our sandbox node, with Kata virtual machine isolation. And every configuration we tried is recorded as an agent version."
+  },
+  {
+    "id": "decisions",
+    "title": "Decisions in Application Insights",
+    "body": "AGT decisions from inside the agent, and egress decisions from the proxy, side by side.",
+    "speech": "The decisions are also in Application Insights. The toolkit's decisions come from inside the agent, and the egress decisions come from the proxy. Here they are, side by side."
+  },
+  {
+    "id": "foundry-traces",
+    "title": "The same request in Microsoft Foundry",
+    "body": "The governed-ops agent's traces in the Foundry portal.",
+    "speech": "Let's look at the last request in the Foundry portal, in the agent's traces."
+  },
+  {
+    "id": "foundry-trace",
+    "title": "One trace, both layers",
+    "body": "The AGT governance decision span and the egress proxy's network decision span, in the same trace.",
+    "speech": "One trace, both layers. The governance decision from the toolkit, inside the agent. And the network egress decision from the proxy, outside it."
+  },
+  {
+    "id": "cleanup",
+    "title": "Clean up",
+    "body": "Delete the sessions, and the sandbox goes away.",
+    "speech": "Back on the dashboard, delete the sessions, and the sandbox goes away."
+  },
+  {
+    "id": "outro",
+    "title": "That's the demo",
+    "body": "Policy in the agent, network control in the platform, on your own AKS cluster.",
+    "speech": "So that's it. Policy inside the agent, network control in the platform, and a content filter on the model. Three independent layers, for a Foundry hosted agent on your own A K S cluster."
+  }
+]

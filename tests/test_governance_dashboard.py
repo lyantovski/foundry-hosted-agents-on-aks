@@ -79,5 +79,62 @@ class ConfigTests(unittest.TestCase):
             scenarios.validate_config({"governance_mode": "maybe", "approval_mode": "hold", "egress_mode": "Off"})
 
 
+CLIENT = SCENARIOS.parent / "azure_client.py"
+client_spec = importlib.util.spec_from_file_location("governance_dashboard_azure_client", CLIENT)
+azure_client = importlib.util.module_from_spec(client_spec)
+client_spec.loader.exec_module(azure_client)
+
+
+class InClusterTests(unittest.TestCase):
+    def test_workload_identity_token_exchange(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.NamedTemporaryFile("w", suffix=".jwt", delete=False) as fh:
+            fh.write("projected-sa-token\n")
+        env = {"AZURE_FEDERATED_TOKEN_FILE": fh.name, "AZURE_CLIENT_ID": "client", "AZURE_TENANT_ID": "tenant",
+               "AZURE_AUTHORITY_HOST": "https://login.example/"}
+        sent = []
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"access_token": "entra-token", "expires_in": 3600}).encode()
+
+        def fake_urlopen(req, timeout=None):
+            sent.append(req)
+            return Response()
+
+        cache = azure_client.TokenCache(env=env)
+        with mock.patch.object(azure_client.urllib.request, "urlopen", fake_urlopen), \
+                mock.patch.object(azure_client, "_run", side_effect=AssertionError("az CLI must not be used")):
+            self.assertEqual(cache.get("https://ai.azure.com"), "entra-token")
+            self.assertEqual(cache.get("https://ai.azure.com"), "entra-token")
+        Path(fh.name).unlink()
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0].full_url, "https://login.example/tenant/oauth2/v2.0/token")
+        form = dict(p.split("=", 1) for p in sent[0].data.decode().split("&"))
+        self.assertEqual(form["scope"], "https%3A%2F%2Fai.azure.com%2F.default")
+        self.assertEqual(form["client_assertion"], "projected-sa-token")
+        self.assertFalse(azure_client.workload_identity_configured({"AZURE_CLIENT_ID": "client"}))
+
+    def test_settings_from_env_and_sandbox_pod_filter(self):
+        self.assertIsNone(azure_client.Settings.from_env({"FOUNDRY_PROJECT_ENDPOINT": "https://p"}))
+        s = azure_client.Settings.from_env({"FOUNDRY_PROJECT_ENDPOINT": "https://p/", "GOV_RAI_POLICY_ID": "/pol"})
+        self.assertEqual((s.project_endpoint, s.agent_name, s.policy_id), ("https://p", "governed-ops", "/pol"))
+        pod = lambda agent: {"metadata": {"name": f"sbx-{agent}", "annotations": {
+            "agents.ai.azure.com/labels": json.dumps({"agent_name": agent, "agent_version": "7"})}},
+            "spec": {"runtimeClassName": "kata-vm-isolation"}, "status": {"phase": "Running"}}
+        pods = azure_client.sandbox_pods_for([pod("governed-ops"), pod("egress-probe"), {"metadata": {}}],
+                                             "governed-ops")
+        self.assertEqual([(p["name"], p["version"], p["runtime"]) for p in pods],
+                         [("sbx-governed-ops", "7", "kata-vm-isolation")])
+
+
 if __name__ == "__main__":
     unittest.main()

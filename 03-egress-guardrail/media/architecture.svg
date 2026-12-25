@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 360" width="1260" height="360" role="img" aria-label="Use case 3 architecture: run-egress-test.ps1 calls Foundry, which runs egress-probe in a Kata sandbox pod on AKS; the foundry-egress-proxy applies the RAI policy egress rules: fox.com allowed, cnn.com denied (or only logged in Audit), anything else allowed by default">
+  <style>
+    .bg { fill: #171a23; }
+    .box { fill: #161a24; stroke: #3a4257; stroke-width: 1.5; }
+    .foundry { stroke: #7c5cff; }
+    .pod { fill: #121620; stroke: #4aa3ff; }
+    .inner { fill: #1b2030; }
+    .proxy { stroke: #2fbf71; stroke-width: 2.5; }
+    .good { stroke: #2fbf71; }
+    .bad { stroke: #ef5a5a; }
+    .zone { fill: #0f1219; stroke: #3a4257; stroke-dasharray: 6 4; }
+    .t { fill: #e8ebf3; font: 600 13px "Segoe UI", sans-serif; }
+    .s { fill: #aab3c8; font: 11.5px "Segoe UI", sans-serif; }
+    .z { fill: #8a93a8; font: 600 12px "Segoe UI", sans-serif; }
+    .danger { fill: #ff8f8f; }
+    .ln { stroke: #9aa4bf; stroke-width: 1.8; fill: none; }
+    .ln.on { stroke: #6fd39b; }
+    .ln.deny { stroke: #ff6b6b; stroke-dasharray: 5 4; stroke-width: 2.4; }
+    .head { fill: #9aa4bf; }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1260" height="360" rx="12"/>
+  <!-- client and Foundry -->
+  <rect class="box" x="20" y="135" width="140" height="70" rx="8"/>
+  <text class="t" x="90" y="163" text-anchor="middle">run-egress-test.ps1</text>
+  <text class="s" x="90" y="181" text-anchor="middle">or the Foundry playground</text>
+  <rect class="box foundry" x="190" y="115" width="170" height="110" rx="8"/>
+  <text class="t" x="275" y="142" text-anchor="middle">Microsoft Foundry</text>
+  <text class="s" x="275" y="160" text-anchor="middle">project endpoint</text>
+  <text class="s" x="275" y="176" text-anchor="middle">agent egress-probe</text>
+  <text class="s" x="275" y="192" text-anchor="middle">RAI policy (guardrail):</text>
+  <text class="s" x="275" y="208" text-anchor="middle">egress rules + content filters</text>
+  <line class="ln" x1="160" y1="170" x2="188" y2="170" marker-end="url(#ar)"/>
+  <!-- AKS -->
+  <rect class="zone" x="390" y="20" width="420" height="320" rx="12"/>
+  <text class="z" x="405" y="42">AKS cluster (BYO) &#183; sandbox node pool</text>
+  <rect class="box pod" x="410" y="60" width="210" height="150" rx="8"/>
+  <text class="t" x="515" y="82" text-anchor="middle">egress-probe sandbox pod</text>
+  <text class="s" x="515" y="98" text-anchor="middle">Kata VM &#183; project namespace</text>
+  <rect class="box inner" x="425" y="110" width="180" height="88" rx="6"/>
+  <text class="s" x="515" y="130" text-anchor="middle">Agent Framework agent</text>
+  <text class="s" x="515" y="148" text-anchor="middle">run_egress_test (5 URLs)</text>
+  <text class="s" x="515" y="166" text-anchor="middle">fetch_url (any URL)</text>
+  <text class="s" x="515" y="184" text-anchor="middle">GET, no redirects, trace context</text>
+  <rect class="box proxy" x="650" y="90" width="145" height="135" rx="8"/>
+  <text class="t" x="722" y="114" text-anchor="middle">foundry-egress-</text>
+  <text class="t" x="722" y="131" text-anchor="middle">proxy</text>
+  <text class="s" x="722" y="150" text-anchor="middle">foundry-system ns</text>
+  <text class="s" x="722" y="168" text-anchor="middle">first match wins</text>
+  <text class="s" x="722" y="186" text-anchor="middle">default Allow</text>
+  <text class="s" x="722" y="210" text-anchor="middle">Audit or Enforced</text>
+  <line class="ln" x1="360" y1="150" x2="408" y2="150" marker-end="url(#ar)"/>
+  <line class="ln" x1="620" y1="150" x2="648" y2="150" marker-end="url(#ar)"/>
+  <rect class="box" x="425" y="250" width="370" height="70" rx="6"/>
+  <text class="t" x="610" y="274" text-anchor="middle">Application Insights &#183; Foundry trace</text>
+  <text class="s" x="610" y="294" text-anchor="middle">"Network egress decision" spans: Allow, Deny,</text>
+  <text class="s" x="610" y="310" text-anchor="middle">AuditWouldDeny, with the rule that matched</text>
+  <path class="ln" d="M722,225 L722,248" marker-end="url(#ar)"/>
+  <!-- model -->
+  <rect class="box foundry" x="840" y="20" width="240" height="56" rx="8"/>
+  <text class="t" x="960" y="44" text-anchor="middle">Model gpt-oss-120b</text>
+  <text class="s" x="960" y="62" text-anchor="middle">platform traffic: built-in Allow</text>
+  <path class="ln on" d="M795,105 C815,80 820,55 838,50" marker-end="url(#ar)"/>
+  <!-- internet -->
+  <rect class="zone" x="840" y="100" width="400" height="240" rx="12"/>
+  <text class="z" x="855" y="122">Internet</text>
+  <rect class="box good" x="930" y="140" width="250" height="56" rx="6"/>
+  <text class="t" x="1055" y="163" text-anchor="middle">fox.com, *.fox.com</text>
+  <text class="s" x="1055" y="182" text-anchor="middle">Allow (allow-fox-apex, allow-fox-subdomains)</text>
+  <rect class="box bad" x="930" y="220" width="250" height="56" rx="6"/>
+  <text class="t" x="1055" y="243" text-anchor="middle">cnn.com, *.cnn.com</text>
+  <text class="s danger" x="1055" y="262" text-anchor="middle">Enforced: HTTP 403 &#183; Audit: logged, let through</text>
+  <path class="ln on" d="M795,150 L928,166" marker-end="url(#ar)"/>
+  <path class="ln deny" d="M795,195 L928,246" marker-end="url(#ar)"/>
+  <text class="s" x="1055" y="310" text-anchor="middle">any other host: default Allow</text>
+</svg>

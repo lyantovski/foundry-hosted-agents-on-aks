@@ -112,6 +112,66 @@
           </ol>
         </div>
       </div>
+
+      <div class="card" id="arch-card">
+        <div class="card-head"><h2>Architecture</h2></div>
+        <p class="muted small">The dashboard and the agents' sandboxes run on your AKS cluster; Foundry Agent Service
+          schedules one Kata VM sandbox pod per session. The concierge consults each specialist through its Foundry
+          Responses endpoint, so every specialist runs in its own sandbox with its own agent identity.</p>
+        <svg id="arch-svg" viewBox="0 0 1240 360" role="img" aria-label="Architecture diagram">
+          <defs>
+            <marker id="arch-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="arch-head"/></marker>
+          </defs>
+          <!-- Foundry and model -->
+          <rect class="a-box a-foundry" x="330" y="15" width="420" height="105" rx="10"/>
+          <text class="a-t" x="540" y="42" text-anchor="middle">Microsoft Foundry &#183; Agent Service</text>
+          <text class="a-s" x="540" y="62" text-anchor="middle">4 hosted agents &#183; versions &#183; agent identities &#183; sessions</text>
+          <text class="a-s" x="540" y="80" text-anchor="middle">Responses endpoints &#183; agent-to-agent calls</text>
+          <text class="a-s" x="540" y="98" text-anchor="middle">traces in Application Insights</text>
+          <rect class="a-box a-model" x="930" y="30" width="290" height="75" rx="10"/>
+          <text class="a-t" x="1075" y="60" text-anchor="middle">Model gpt-oss-120b</text>
+          <text class="a-s" x="1075" y="80" text-anchor="middle">called by each agent with its own identity</text>
+          <!-- client -->
+          <rect class="a-box" x="10" y="250" width="110" height="60" rx="8"/>
+          <text class="a-t" x="65" y="276" text-anchor="middle">Browser</text>
+          <text class="a-s" x="65" y="294" text-anchor="middle">port-forward</text>
+          <!-- AKS -->
+          <rect class="a-zone" x="140" y="150" width="760" height="200" rx="12"/>
+          <text class="a-z" x="155" y="342">Your AKS cluster (BYO)</text>
+          <rect class="a-box" x="160" y="200" width="200" height="125" rx="8"/>
+          <text class="a-t" x="260" y="224" text-anchor="middle">dashboard pod</text>
+          <text class="a-s" x="260" y="244" text-anchor="middle">namespace travel-demo</text>
+          <text class="a-s" x="260" y="262" text-anchor="middle">workload identity</text>
+          <text class="a-s" x="260" y="280" text-anchor="middle">reads ARM + Kubernetes API</text>
+          <text class="a-s" x="260" y="298" text-anchor="middle">(read-only ClusterRole)</text>
+          <rect class="a-zone a-pool" x="385" y="185" width="500" height="155" rx="10"/>
+          <text class="a-z" x="400" y="205">Sandbox node pool &#183; Kata VM isolation &#183; one pod per session</text>
+          <rect class="a-box a-orch" x="400" y="225" width="170" height="95" rx="8"/>
+          <text class="a-t" x="485" y="255" text-anchor="middle">travel-concierge</text>
+          <text class="a-s" x="485" y="274" text-anchor="middle">orchestrator sandbox</text>
+          <text class="a-s" x="485" y="292" text-anchor="middle">ask_* tools</text>
+          <rect class="a-box a-spec" x="650" y="218" width="220" height="32" rx="6"/>
+          <text class="a-s" x="760" y="239" text-anchor="middle">travel-city-guide sandbox</text>
+          <rect class="a-box a-spec" x="650" y="258" width="220" height="32" rx="6"/>
+          <text class="a-s" x="760" y="279" text-anchor="middle">travel-itinerary-planner sandbox</text>
+          <rect class="a-box a-spec" x="650" y="298" width="220" height="32" rx="6"/>
+          <text class="a-s" x="760" y="319" text-anchor="middle">travel-budget-advisor sandbox</text>
+          <!-- links -->
+          <line class="a-ln" x1="120" y1="280" x2="158" y2="280" marker-end="url(#arch-ar)"/>
+          <path class="a-ln" d="M260,200 C260,150 300,90 328,80" marker-end="url(#arch-ar)"/>
+          <text class="a-s" x="150" y="128">Responses API (Entra ID)</text>
+          <line class="a-ln" x1="460" y1="120" x2="460" y2="223" marker-end="url(#arch-ar)"/>
+          <text class="a-s" x="452" y="150" text-anchor="end">session</text>
+          <path class="a-ln a-dash" d="M540,223 C545,180 560,150 572,122" marker-end="url(#arch-ar)"/>
+          <text class="a-s" x="568" y="162">tool calls via Foundry</text>
+          <text class="a-s" x="568" y="176">(x-agent-foundry-call-id)</text>
+          <path class="a-ln" d="M700,120 C720,160 740,190 745,216" marker-end="url(#arch-ar)"/>
+          <text class="a-s" x="752" y="150">a sandbox per specialist</text>
+          <path class="a-ln" d="M885,260 C940,240 1010,170 1040,107" marker-end="url(#arch-ar)"/>
+          <text class="a-s" x="990" y="215">model calls</text>
+        </svg>
+      </div>
     </section>
 
     <section id="tab-agents" class="panel">

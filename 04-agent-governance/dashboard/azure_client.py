@@ -3,18 +3,29 @@
 
 """Azure, Foundry and Kubernetes calls for the governance dashboard.
 
-Standard library only. Tokens come from the signed-in Azure CLI (``az login``),
-so the dashboard acts with your own permissions: Foundry data plane (agent
-versions, sessions, Responses), Azure Resource Manager (the RAI policy and the
-AKS cluster), Application Insights (decisions) and kubectl (sandbox pods).
+Standard library only. It calls the Foundry data plane (agent versions,
+sessions, Responses), Azure Resource Manager (the RAI policy and the AKS
+cluster), Application Insights (decisions) and Kubernetes (sandbox pods).
+
+It runs in two places:
+
+- Locally: tokens from the signed-in Azure CLI (``az login``), settings from
+  the azd environment, pods through ``kubectl``. It acts with your permissions.
+- In the cluster (``k8s/dashboard.yaml``): tokens from AKS workload identity
+  (the projected service account token exchanged for an Entra ID token),
+  settings from environment variables, pods from the Kubernetes API with the
+  pod's service account. It acts with its managed identity's permissions.
 """
 
 import json
+import os
 import shutil
+import ssl
 import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
@@ -40,21 +51,53 @@ def _run(args: list[str], timeout: int = 90) -> str:
     return proc.stdout
 
 
+def workload_identity_configured(env=os.environ) -> bool:
+    """True when the AKS workload identity webhook injected its variables into this pod."""
+    return all(env.get(k) for k in ("AZURE_FEDERATED_TOKEN_FILE", "AZURE_CLIENT_ID", "AZURE_TENANT_ID"))
+
+
 class TokenCache:
-    def __init__(self):
+    def __init__(self, env=os.environ):
         self._tokens: dict[str, tuple[str, float]] = {}
         self._lock = threading.Lock()
+        self._env = env
 
     def get(self, resource: str) -> str:
         with self._lock:
             token, expires = self._tokens.get(resource, ("", 0.0))
             if token and expires - time.time() > 300:
                 return token
-            out = _run([_AZ, "account", "get-access-token", "--resource", resource, "-o", "json"])
-            data = json.loads(out)
-            expires_at = float(data.get("expires_on") or time.time() + 1800)
-            self._tokens[resource] = (data["accessToken"], expires_at)
-            return data["accessToken"]
+            if workload_identity_configured(self._env):
+                token, expires_at = self._workload_identity_token(resource)
+            else:
+                data = json.loads(_run([_AZ, "account", "get-access-token", "--resource", resource, "-o", "json"]))
+                token, expires_at = data["accessToken"], float(data.get("expires_on") or time.time() + 1800)
+            self._tokens[resource] = (token, expires_at)
+            return token
+
+    def _workload_identity_token(self, resource: str) -> tuple[str, float]:
+        """Exchange the projected service account token for an Entra ID token (client credentials flow)."""
+        env = self._env
+        with open(env["AZURE_FEDERATED_TOKEN_FILE"], encoding="utf-8") as fh:
+            assertion = fh.read().strip()
+        authority = (env.get("AZURE_AUTHORITY_HOST") or "https://login.microsoftonline.com/").rstrip("/")
+        form = urllib.parse.urlencode({
+            "client_id": env["AZURE_CLIENT_ID"],
+            "grant_type": "client_credentials",
+            "scope": f"{resource.rstrip('/')}/.default",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": assertion,
+        }).encode()
+        req = urllib.request.Request(f"{authority}/{env['AZURE_TENANT_ID']}/oauth2/v2.0/token", data=form,
+                                     method="POST")
+        req.add_header("Content-Type", "application/x-www-form-urlencoded")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode())
+        except urllib.error.HTTPError as exc:
+            raise AzureError(f"Workload identity token for {resource} failed: HTTP {exc.code}", exc.code,
+                             exc.read().decode(errors="replace")) from None
+        return data["access_token"], time.time() + float(data.get("expires_in") or 3600)
 
 
 @dataclass
@@ -64,6 +107,15 @@ class Settings:
     policy_id: str
     app_insights_id: str
     aks_id: str
+
+    @classmethod
+    def from_env(cls, env=os.environ) -> "Settings | None":
+        """Settings from environment variables (the in-cluster ConfigMap); None if they aren't set."""
+        if not (env.get("FOUNDRY_PROJECT_ENDPOINT") and env.get("GOV_RAI_POLICY_ID")):
+            return None
+        return cls(env["FOUNDRY_PROJECT_ENDPOINT"].rstrip("/"), env.get("GOVERNED_AGENT_NAME") or "governed-ops",
+                   env["GOV_RAI_POLICY_ID"], env.get("APPLICATIONINSIGHTS_RESOURCE_ID", ""),
+                   env.get("AKS_RESOURCE_ID", ""))
 
     @classmethod
     def from_azd(cls, project_dir: str, agent_name: str = "governed-ops") -> "Settings":
@@ -211,25 +263,57 @@ class AzureClient:
 
     def sandbox_pods(self) -> list[dict]:
         try:
-            out = _run([_KUBECTL, "get", "pods", "-A", "-l", "app.kubernetes.io/component=sandbox", "-o", "json",
-                        "--request-timeout=15s"], timeout=30)
-        except (AzureError, FileNotFoundError, subprocess.TimeoutExpired) as exc:
+            if os.path.exists(os.path.join(SERVICE_ACCOUNT_DIR, "token")) and os.getenv("KUBERNETES_SERVICE_HOST"):
+                items = _in_cluster_pods(SANDBOX_SELECTOR)
+            else:
+                out = _run([_KUBECTL, "get", "pods", "-A", "-l", SANDBOX_SELECTOR, "-o", "json",
+                            "--request-timeout=15s"], timeout=30)
+                items = json.loads(out).get("items", [])
+        except (AzureError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
             return [{"error": str(exc)[:300]}]
-        pods = []
-        for item in json.loads(out).get("items", []):
-            meta = item.get("metadata", {})
-            try:
-                labels = json.loads((meta.get("annotations") or {}).get("agents.ai.azure.com/labels", "{}"))
-            except ValueError:
-                labels = {}
-            if labels.get("agent_name") != self.s.agent_name:
-                continue
-            pods.append({
-                "name": meta.get("name"), "namespace": meta.get("namespace"),
-                "version": labels.get("agent_version"), "session": labels.get("session_id"),
-                "phase": (item.get("status") or {}).get("phase"),
-                "node": (item.get("spec") or {}).get("nodeName"),
-                "runtime": (item.get("spec") or {}).get("runtimeClassName"),
-                "started": (item.get("status") or {}).get("startTime"),
-            })
-        return pods
+        return sandbox_pods_for(items, self.s.agent_name)
+
+
+SANDBOX_SELECTOR = "app.kubernetes.io/component=sandbox"
+SERVICE_ACCOUNT_DIR = "/var/run/secrets/kubernetes.io/serviceaccount"
+
+
+def _in_cluster_pods(selector: str) -> list[dict]:
+    """List pods in all namespaces with the pod's own service account (needs a pods list ClusterRole)."""
+    with open(os.path.join(SERVICE_ACCOUNT_DIR, "token"), encoding="utf-8") as fh:
+        token = fh.read().strip()
+    host = os.environ["KUBERNETES_SERVICE_HOST"]
+    port = os.getenv("KUBERNETES_SERVICE_PORT", "443")
+    host = f"[{host}]" if ":" in host else host
+    url = f"https://{host}:{port}/api/v1/pods?labelSelector={urllib.parse.quote(selector)}"
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", f"Bearer {token}")
+    context = ssl.create_default_context(cafile=os.path.join(SERVICE_ACCOUNT_DIR, "ca.crt"))
+    try:
+        with urllib.request.urlopen(req, timeout=15, context=context) as resp:
+            return json.loads(resp.read().decode()).get("items", [])
+    except urllib.error.HTTPError as exc:
+        raise AzureError(f"Kubernetes API returned HTTP {exc.code}", exc.code,
+                         exc.read().decode(errors="replace")) from None
+
+
+def sandbox_pods_for(items: list[dict], agent_name: str) -> list[dict]:
+    """The sandbox pods Foundry created for one agent, from a Kubernetes pod list."""
+    pods = []
+    for item in items:
+        meta = item.get("metadata", {})
+        try:
+            labels = json.loads((meta.get("annotations") or {}).get("agents.ai.azure.com/labels", "{}"))
+        except ValueError:
+            labels = {}
+        if labels.get("agent_name") != agent_name:
+            continue
+        pods.append({
+            "name": meta.get("name"), "namespace": meta.get("namespace"),
+            "version": labels.get("agent_version"), "session": labels.get("session_id"),
+            "phase": (item.get("status") or {}).get("phase"),
+            "node": (item.get("spec") or {}).get("nodeName"),
+            "runtime": (item.get("spec") or {}).get("runtimeClassName"),
+            "started": (item.get("status") or {}).get("startTime"),
+        })
+    return pods

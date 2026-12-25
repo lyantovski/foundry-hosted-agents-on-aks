@@ -3,7 +3,7 @@ Licensed under the MIT License. -->
 
 # Agent governance + egress guardrail, with a control dashboard
 
-> **Use case 4 of 4** in this repository. Deploy [use case 1](../README.md)
+> **Use case 4 of 5** in this repository. Deploy [use case 1](../README.md)
 > (the single-agent sample at the repository root) first; it provisions the
 > Foundry project and AKS connection this demo reuses. It builds on the egress
 > guardrail from [use case 3](../03-egress-guardrail/README.md) but has its own
@@ -15,8 +15,9 @@ Licensed under the MIT License. -->
 > public preview. See the [repository disclaimer](../README.md).
 
 One Microsoft Agent Framework hosted agent, `governed-ops`, runs on the BYO AKS
-cluster with independent layers of control, and a local web dashboard lets you
-switch each layer on and off and watch what happens to every request:
+cluster with independent layers of control. A web dashboard, which runs as a
+pod in its own `agent-governance` namespace (or locally), lets you switch each
+layer on and off and watch what happens to every request:
 
 | Layer | What it decides | Where it runs | Switch in the dashboard |
 |---|---|---|---|
@@ -32,6 +33,7 @@ pod. Here the sandbox is the Foundry hosted-agent sandbox (a Kata VM pod that
 Foundry manages), so only AGT's governance layer is added; Foundry provides the
 isolation and the egress boundary.
 
+- [Watch the walkthrough](#watch-the-walkthrough)
 - [How it works](#how-it-works)
 - [Deploy](#deploy)
 - [Use the dashboard](#use-the-dashboard)
@@ -41,10 +43,43 @@ isolation and the egress boundary.
 - [Limits](#limits)
 - [Clean up](#clean-up)
 
+## Watch the walkthrough
+
+[**agent-governance-walkthrough.mp4**](media/agent-governance-walkthrough.mp4)
+is a narrated walkthrough recorded against the in-cluster dashboard, with the
+waits (cold starts, model calls, telemetry) cut out. It covers:
+
+1. The two guardrails and how **Apply** creates a new agent version.
+2. Both guardrails on: fox.com allowed; cnn.com, a destructive command,
+   credential exfiltration and a prompt injection blocked by AGT; an email held
+   for approval.
+3. AGT off: cnn.com and the exfiltration attempt are stopped by the egress
+   proxy (HTTP 403), and the prompt injection by the model's content filter.
+4. AGT off and egress in Audit: cnn.com goes through.
+5. Both guardrails back on, the sandbox pod and agent versions, the decisions
+   from Application Insights, and the same request in the Foundry portal as one
+   trace with both the "Governance decision" and "Network egress decision"
+   spans.
+
+To record it again, see [media/capture](media/capture/record-walkthrough.js):
+synthesize `narration.json` with
+`02-travel-multi-agent/media/capture/synthesize-narration.ps1`, run
+`node record-walkthrough.js` with the in-cluster dashboard port-forwarded to
+8091, then build the MP4 with
+`node ../../../02-travel-multi-agent/media/capture/build-video.js .narration ../agent-governance-walkthrough.mp4`.
+It uses the travel demo's capture packages and signed-in Edge profile, and
+masks the account, subscription and user names on screen.
+
 ## How it works
 
+![Architecture: the dashboard calls Foundry, which runs governed-ops in a Kata sandbox pod on AKS; AGT checks every user message and tool action inside the agent, the egress proxy then allows fox.com and denies cnn.com; both decisions land in one trace in Application Insights](media/00-architecture.png)
+
+The dashboard shows the same diagram at the top, colored for the active
+configuration: the AGT and egress-proxy boxes turn amber in audit and red
+when off, and the cnn.com arrow is red only while egress is Enforced.
+
 ```
- dashboard (localhost:8090, your az login)
+ dashboard (pod in namespace agent-governance with workload identity, or localhost:8090 with your az login)
    │  Apply config ─► RAI policy egress mode (ARM) + new agent version (env vars, rai_config)
    │  Run scenario ─► Foundry Responses endpoint
    ▼
@@ -94,7 +129,8 @@ Prerequisites: use case 1 deployed, the AKS cluster running, `az login` and
 ./scripts/set-egress-policy.ps1   # RAI policy 'agt-demo-egress' (Enforced), ID stored as GOV_RAI_POLICY_ID
 ./scripts/deploy.ps1              # build the image in ACR and create the governed-ops agent
 ./scripts/grant-agent-roles.ps1   # model access for the agent identity (first deploy only)
-./scripts/start-dashboard.ps1     # http://localhost:8090
+./scripts/deploy-dashboard.ps1    # the dashboard as a pod in the 'agent-governance' namespace
+kubectl -n agent-governance port-forward svc/governance-dashboard 8091:80   # http://localhost:8091
 ```
 
 Use `scripts/deploy.ps1` rather than plain `azd deploy`: azd doesn't expand
@@ -104,28 +140,64 @@ subscription ID, which shouldn't be committed. The image installs
 [`requirements-governance.txt`](agents/governed-ops/requirements-governance.txt))
 on top of the locked Agent Framework environment.
 
-The dashboard needs no extra Python packages (standard library only). It uses
-your Azure CLI sign-in, so you need the same rights the scripts need: the
-Foundry project data plane (create agent versions, invoke, delete sessions),
-write access to the RAI policy on the Foundry account, Reader on the AKS
-cluster and Application Insights, and `kubectl` read access to pods. It listens
-on `127.0.0.1` only; don't expose it.
+### The dashboard in the cluster
+
+![The dashboard running in AKS: the status shows the agent version, the cluster and "dashboard in AKS (managed identity)"](media/06-dashboard-in-aks.png)
+
+`scripts/deploy-dashboard.ps1` runs the dashboard like the travel demo's
+dashboard, in its own namespace:
+
+1. Creates the managed identity `id-governance-dashboard` with a federated
+   credential for the `agent-governance/governance-dashboard` service account
+   (AKS workload identity).
+2. Grants it only what the dashboard does: **Foundry User** on the project
+   (read the agent, create versions, invoke, list and delete sessions),
+   **Cognitive Services Contributor on the RAI policy resource only** (switch
+   the egress mode), and **Reader** on the AKS cluster and Application
+   Insights. A read-only ClusterRole lets it list the agent's sandbox pods.
+3. Builds the image (`dashboard/Dockerfile`, Python standard library only) in
+   the registry with `az acr build`, and applies
+   [`k8s/dashboard.yaml`](k8s/dashboard.yaml): namespace, service account,
+   ClusterRole, ConfigMap, Deployment (non-root, read-only file system) and a
+   **ClusterIP** Service.
+
+In the pod, the same code takes its token from workload identity instead of
+the Azure CLI, its settings from the ConfigMap instead of azd, and the pods
+from the Kubernetes API instead of `kubectl`. Reach it only with
+`kubectl port-forward`: it has no sign-in of its own, and its identity can
+change the guardrail and invoke the agent. New role assignments can take a few
+minutes; until then the dashboard shows HTTP 403 errors.
+
+### The dashboard on your machine
+
+`./scripts/start-dashboard.ps1` runs the same dashboard on
+http://localhost:8090 with your Azure CLI sign-in. It needs no extra Python
+packages (standard library only), but you need the same rights: the Foundry
+project data plane (create agent versions, invoke, delete sessions), write
+access to the RAI policy, Reader on the AKS cluster and Application Insights,
+and `kubectl` read access to pods. It listens on `127.0.0.1` only; don't
+expose it.
+
+Both copies manage the same agent, so use one at a time. Each keeps its own
+request log in memory.
 
 ## Use the dashboard
 
 ![The dashboard after Run all with the default configuration: every risky action blocked by AGT](media/01-dashboard.png)
 
-1. **Guardrails.** The two layers, with a status light each (green
+1. **Architecture.** The diagram from [How it works](#how-it-works), colored
+   for the active configuration.
+2. **Guardrails.** The two layers, with a status light each (green
    enforced, amber audit, red off). The underlined button is the active
    setting. Pick new settings and select **Apply**; the steps it took appear
    below the button.
-2. **Scenarios.** Eight cards with the request each one sends and the
+3. **Scenarios.** Eight cards with the request each one sends and the
    **Expected** result for the active configuration. **Run** sends one;
    **Run all** sends them in order. After a run, the card shows the actual
    result and ✔ or ✘.
-3. **Send to agent.** Any free-form prompt, answered by the model with the
+4. **Send to agent.** Any free-form prompt, answered by the model with the
    governed tools.
-4. **Request log.** Every request: time, agent version, the configuration it
+5. **Request log.** Every request: time, agent version, the configuration it
    ran with, expected and actual result, **Decided by** (AGT, egress proxy,
    content filter or nothing), the matching rule, HTTP status, latency and
    cold or warm start. Select a row to see the raw records: the AGT decision
@@ -137,9 +209,9 @@ on `127.0.0.1` only; don't expose it.
    reads that JSON from the `function_call_output` items (model path) or from
    the `GOVERNANCE_RESULT` text (direct `/tool` path). The log is kept in the
    dashboard's memory only and is lost when it restarts.
-5. **Runtime.** The agent's sandbox pods (`kata-vm-isolation`), sessions and
+6. **Runtime.** The agent's sandbox pods (`kata-vm-isolation`), sessions and
    versions with their configuration. **Delete sessions** removes the pods.
-6. **Decisions.** "Governance decision" spans (AGT) and "Network egress
+7. **Decisions.** "Governance decision" spans (AGT) and "Network egress
    decision" spans (proxy) queried from Application Insights, with the URL,
    command or recipient each AGT decision was about. Telemetry takes 1–3
    minutes to arrive; after each run the table refreshes by itself for about
@@ -178,6 +250,13 @@ didn't evaluate because it was off.
 proxy's decisions (`Deny`, `AuditWouldDeny`) from Application Insights.
 
 ![Runtime: agent versions with their configuration; Decisions: AGT and egress proxy decisions](media/04-runtime-and-decisions.png)
+
+From the walkthrough recording: the AGT decision (`allow`, `allow-approved-fetch`)
+and the proxy's decision (`Allow`, `allow-fox-subdomains`) for the same fox.com
+fetch, a second apart, and earlier the AGT `not_evaluated` and proxy
+`AuditWouldDeny` rows from the run with AGT off and egress in Audit.
+
+![Decisions from the walkthrough: AGT and egress proxy rows for the same requests](media/07-decisions-both-layers.png)
 
 **In the Foundry portal**, both layers appear in the same trace. Under
 **Traces**, open a `governed-ops` trace and type `decision` in **Find in
@@ -247,14 +326,17 @@ changes by creating a new version.
 | `agents/governed-ops/classify.py` | Action classifiers (illustrative patterns) and `/tool` parsing |
 | `agents/governed-ops/policy/governance-policy.yaml` | AGT policy |
 | `policy/egress-policy.json` | Egress rules for the RAI policy `agt-demo-egress` |
-| `dashboard/` | Dashboard: `server.py` (API), `azure_client.py`, `scenarios.py`, `static/` (UI) |
-| `media/` | Dashboard and Foundry trace screenshots used in this README |
-| `scripts/` | `init-env`, `set-egress-policy`, `deploy`, `grant-agent-roles`, `start-dashboard`, `delete-sessions` |
+| `dashboard/` | Dashboard: `server.py` (API), `azure_client.py`, `scenarios.py`, `static/` (UI), `Dockerfile` |
+| `k8s/dashboard.yaml` | The dashboard in the `agent-governance` namespace (workload identity, ClusterIP) |
+| `media/` | Walkthrough video, dashboard and Foundry trace screenshots used in this README |
+| `media/capture/` | Recorder (`record-walkthrough.js`) and narration (`narration.json`) for the video |
+| `scripts/` | `init-env`, `set-egress-policy`, `deploy`, `grant-agent-roles`, `deploy-dashboard`, `start-dashboard`, `delete-sessions` |
 
 Unit tests: `tests/test_governed_ops.py` (classifiers; the AGT policy and
 modes when `agent-governance-toolkit[core]` is installed) and
-`tests/test_governance_dashboard.py` (expected results, response parsing and
-version configuration).
+`tests/test_governance_dashboard.py` (expected results, response parsing,
+version configuration, and the in-cluster token exchange, settings and pod
+filter).
 
 ## Limits
 
@@ -276,6 +358,8 @@ version configuration).
 
 ```powershell
 ./scripts/delete-sessions.ps1
+kubectl delete -f k8s/dashboard.yaml --ignore-not-found   # namespace, RBAC and dashboard
+az identity delete -g (azd env get-value AZURE_RESOURCE_GROUP) -n id-governance-dashboard
 $env:AZURE_DEV_USER_AGENT = "microsoft_foundry_skill"
 azd ai agent delete governed-ops
 az rest --method delete --url "https://management.azure.com$(azd env get-value GOV_RAI_POLICY_ID)?api-version=2026-09-01"

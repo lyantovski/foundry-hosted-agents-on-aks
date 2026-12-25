@@ -76,4 +76,25 @@ select { font: inherit; background: #0d0f15; color: var(--text); border: 1px sol
 .spin::after { content: " \22EF"; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .2; } }
 footer { text-align: center; color: var(--muted); font-size: 12px; padding: 18px; }
+/* Architecture diagram */
+#arch { width: 100%; height: auto; display: block; margin-top: 6px; }
+#arch .box { fill: #161a24; stroke: #3a4257; stroke-width: 1.5; }
+#arch .box.foundry { stroke: #7c5cff; }
+#arch .box.pod { fill: #121620; stroke: #4aa3ff; }
+#arch .box.inner { fill: #1b2030; }
+#arch .box.mcp { stroke: #2fbf71; }
+#arch .box.bad { stroke: #ef5a5a; }
+#arch .zone { fill: #0f1219; stroke: #3a4257; stroke-dasharray: 6 4; }
+#arch .t { fill: #e8ebf3; font: 600 13px "Segoe UI", sans-serif; }
+#arch .s { fill: #aab3c8; font: 11.5px "Segoe UI", sans-serif; }
+#arch .z { fill: #8a93a8; font: 600 12px "Segoe UI", sans-serif; }
+#arch .danger { fill: #ff8f8f; }
+#arch .ln { stroke: #9aa4bf; stroke-width: 1.8; fill: none; }
+#arch .ln.deny { stroke: #ff6b6b; stroke-dasharray: 5 4; stroke-width: 2.4; }
+#arch .ln.on { stroke: #6fd39b; }
+#arch .ln.audit { stroke: #f0a93b; stroke-dasharray: 5 4; stroke-width: 2.2; }
+#arch .layer-agt.on, #arch .layer-egress.on { stroke: #2fbf71; stroke-width: 2.5; }
+#arch .layer-agt.audit, #arch .layer-egress.audit { stroke: #f0a93b; stroke-width: 2.5; }
+#arch .layer-agt.off, #arch .layer-egress.off { stroke: #ef5a5a; stroke-width: 2.5; stroke-dasharray: 6 4; }
+
 @media (max-width: 1000px) { .layers, .card.two { grid-template-columns: 1fr; } .arrow { display: none; } }

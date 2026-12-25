@@ -26,10 +26,10 @@ before deploying it.
 
 ## Use cases
 
-The repository contains four use cases that share one Foundry project and one
+The repository contains five use cases that share one Foundry project and one
 AKS cluster. Start with use case 1: it creates the AKS cluster (optional
 scripts), provisions the Foundry project and model, and connects the cluster.
-Use cases 2, 3 and 4 are separate azd projects that deploy more agents into
+Use cases 2 to 5 are separate azd projects that deploy more agents into
 that same project and cluster.
 
 | # | Use case | Folder | What it shows |
@@ -38,6 +38,7 @@ that same project and cluster.
 | 2 | **Travel multi-agent flow** | [`02-travel-multi-agent/`](02-travel-multi-agent/README.md) | An orchestrator calling three specialist hosted agents, an in-cluster dashboard, narrated walkthrough videos and a warm-pool guide |
 | 3 | **Egress guardrail demo** | [`03-egress-guardrail/`](03-egress-guardrail/README.md) | A network egress guardrail (RAI policy) that lets a hosted agent reach fox.com but blocks cnn.com, with traces and screenshots |
 | 4 | **Agent governance + egress** | [`04-agent-governance/`](04-agent-governance/README.md) | Agent Governance Toolkit policies on an Agent Framework hosted agent's input and tools (commands, fetches, approvals, prompt injection), layered on an egress guardrail, with a dashboard to switch each layer on and off and watch every request |
+| 5 | **Private MCP tool** | [`05-private-mcp-tool/`](05-private-mcp-tool/README.md) | A hosted agent managing orders through an MCP server reachable only through a private endpoint in a peered network: AGT decides which tools may run (delete denied, cancel needs approval), an egress allow-list decides which hosts; in-cluster dashboard and narrated video |
 
 ```text
 <repo root>                  use case 1: provisions the shared Foundry project + AKS connection
@@ -45,11 +46,12 @@ that same project and cluster.
 ├── provision_aks.ps1/.sh    optional AKS cluster and sandbox pool setup
 ├── 02-travel-multi-agent/   use case 2: own azd project (environment "travel-demo")
 ├── 03-egress-guardrail/     use case 3: own azd project (environment "egress-test")
-├── 04-agent-governance/     use case 4: own azd project (environment "agent-governance") + local dashboard
+├── 04-agent-governance/     use case 4: own azd project (environment "agent-governance") + dashboard pod (namespace "agent-governance")
+├── 05-private-mcp-tool/     use case 5: own azd project (environment "private-mcp") + tools VNet and private MCP function
 └── tests/                   offline unit tests for all use cases
 ```
 
-Use cases 2, 3 and 4 copy the project, registry and cluster values from the
+Use cases 2 to 5 copy the project, registry and cluster values from the
 root azd environment with their `init-*` scripts, so run them only after `azd
 provision` and `azd deploy` have succeeded here.
 
@@ -400,9 +402,16 @@ into the same Foundry project and cluster:
   Application Insights and Foundry traces.
 - **[Agent governance + egress](04-agent-governance/README.md)**: an Agent
   Framework hosted agent whose input and tools are governed in-process by the
-  Agent Governance Toolkit, behind an egress guardrail, with a local dashboard
-  that switches each layer on and off, runs attack scenarios and shows which
-  layer stopped each request.
+  Agent Governance Toolkit, behind an egress guardrail, with a dashboard (a pod
+  in its own namespace) that switches each layer on and off, runs attack
+  scenarios and shows which layer stopped each request, plus a narrated
+  walkthrough video.
+- **[Private MCP tool](05-private-mcp-tool/README.md)**: a hosted agent that
+  calls an MCP server reachable only through a private endpoint in a network
+  peered with the cluster's. AGT governs each tool (reads allowed, cancel
+  needs approval, delete denied) and an egress allow-list governs the hosts
+  (and must allow the model path too), with an in-cluster dashboard that runs
+  the scenario matrix and a narrated walkthrough video.
 
 ## Next steps
 

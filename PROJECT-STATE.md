@@ -6,13 +6,16 @@ sample, how it's deployed, and the non-obvious lessons learned. Environment
 specifics (subscription, resource names, endpoints) live in the azd
 environments, not in this file: run `azd env get-values` in the repo root
 (environment for the original sample agent), in `02-travel-multi-agent/`
-(environment `travel-demo`) and in `03-egress-guardrail/` (environment
-`egress-test`).
+(environment `travel-demo`), `03-egress-guardrail/` (environment
+`egress-test`), `04-agent-governance/` (environment `agent-governance`) and
+`05-private-mcp-tool/` (environment `private-mcp`).
 
-The repo is organized as three use cases: the single-agent sample at the
+The repo is organized as five use cases: the single-agent sample at the
 repository root (which provisions the shared Foundry project and AKS
-connection), the travel multi-agent flow in `02-travel-multi-agent/`, and the
-egress guardrail demo in `03-egress-guardrail/`.
+connection), the travel multi-agent flow in `02-travel-multi-agent/`, the
+egress guardrail demo in `03-egress-guardrail/`, agent governance + egress in
+`04-agent-governance/` and a private MCP tool governed by AGT under an egress allow-list
+(with an in-cluster dashboard) in `05-private-mcp-tool/`.
 
 ## What's here
 
@@ -29,7 +32,8 @@ egress guardrail demo in `03-egress-guardrail/`.
 | `02-travel-multi-agent/warm-pools/warm-pool-api-guide.md` | Original warm-pool API guide from the AKS hosted-agents product group |
 | `tests/test_demo_*.py` | Unit tests for the dashboard parsing and the agent roles (`python -m unittest`) |
 | `03-egress-guardrail/` | Use case 3, a separate azd project (environment `egress-test`): the `egress-probe` hosted agent and an RAI policy with egress rules (allow fox.com, deny cnn.com) to test network egress guardrails. See `03-egress-guardrail/README.md`; tests in `tests/test_egress_probe.py` |
-| `04-agent-governance/` | Use case 4, a separate azd project (environment `agent-governance`): the `governed-ops` hosted agent governed in-process by the Agent Governance Toolkit (4.1.0, `govern()`), behind the RAI policy `agt-demo-egress`, and a local dashboard (`dashboard/`, Python stdlib, your `az login`) that toggles both layers by creating agent versions and runs 8 scenarios. See `04-agent-governance/README.md`; tests in `tests/test_governed_ops.py` and `tests/test_governance_dashboard.py` |
+| `04-agent-governance/` | Use case 4, a separate azd project (environment `agent-governance`): the `governed-ops` hosted agent governed in-process by the Agent Governance Toolkit (4.1.0, `govern()`), behind the RAI policy `agt-demo-egress`, and a dashboard (`dashboard/`, Python stdlib) that toggles both layers by creating agent versions and runs 8 scenarios. The dashboard runs as a pod in the `agent-governance` namespace (`scripts/deploy-dashboard.ps1`: managed identity `id-governance-dashboard` via workload identity, roles scoped to the project, the RAI policy resource, AKS and App Insights; ClusterIP, port-forward to 8091) or locally with `az login` (`scripts/start-dashboard.ps1`, port 8090). Narrated walkthrough: `media/agent-governance-walkthrough.mp4` (recorder in `media/capture/`, reuses the travel capture tooling). See `04-agent-governance/README.md`; tests in `tests/test_governed_ops.py` and `tests/test_governance_dashboard.py` |
+| `05-private-mcp-tool/` | Use case 5, a separate azd project (environment `private-mcp`): the `order-assistant` hosted agent calls an MCP server on Azure Functions Flex Consumption that is reachable only through a private endpoint in `vnet-private-tools` (10.100.0.0/24), peered with the AKS-managed VNet; the agent's egress is an allow-list RAI policy `private-mcp-egress` (default Deny; model path, telemetry and the tool host). `scripts/provision-private-tool.ps1` builds the network, private storage (blob/queue/table private endpoints, identity access) and the function; `set-egress-policy.ps1 -Mode Enforced|Audit|Off -ToolAction Allow|Deny [-NoModelRule]`; `run-mcp-test.ps1 [-Tool get_order_details|list_orders|cancel_order|delete_order] [-UseModel]`. AGT in the agent (env `GOVERNANCE_MODE`, `APPROVAL_MODE`; policy baked into the image): reads allowed, cancel require_approval, delete deny; MCP changes reset after 10 minutes. Dashboard pod: `scripts/deploy-dashboard.ps1` (namespace `private-mcp`, identity `id-mcp-dashboard`, port-forward 8092); video `05-private-mcp-tool/media/private-mcp-walkthrough.mp4`. See `05-private-mcp-tool/README.md`; tests in `tests/test_private_mcp.py` and `tests/test_private_mcp_dashboard.py` |
 
 ## How to run the travel demo (use case 2)
 
@@ -94,6 +98,24 @@ demo (use case 3), follow `03-egress-guardrail/README.md`.
   lands in App Insights as a `NetworkEgressDecision` dependency
   (`customDimensions.effectiveDecision`: `Allow`, `Deny`, `AuditWouldDeny`).
   `FOUNDRY_*` and `AGENT_*` env var names are reserved for the platform.
+- **Egress policy changes apply to new sessions**: a sandbox reads the policy
+  when its session starts and keeps it. Changing rules or mode needs only new
+  sessions (verified: Enforced -> Audit with no new version); attaching or
+  detaching a policy changes the agent definition and needs a new version.
+- **Egress allow-lists (default Deny)**: Foundry's built-in rule
+  (`foundry-token-injection`) only allows `/api/projects/...` on the account
+  host, so allow `/openai/*` on the account host or the model call gets 403
+  `egress_policy_denied`. The agent's telemetry exporter also goes through the
+  proxy (`*.in.applicationinsights.azure.com`). With no policy attached, the
+  sandbox reaches private networks directly, without the proxy. Rules match the
+  host name, so a private endpoint's FQDN works like a public one.
+- **Subscription storage policy**: an organization-level policy forces new
+  storage accounts to public network access Disabled and shared keys off, and
+  reverts changes. Functions need VNet integration, storage private endpoints
+  and identity-based `AzureWebJobsStorage__accountName` (use case 5 does this).
+  For Flex apps, read `properties.defaultHostName` with `az resource show`;
+  `az network private-endpoint dns-zone-group show` succeeds even when the
+  group doesn't exist (check with `list`).
 - **New agent version without a rebuild**: `POST /agents/{name}/versions`
   with `{definition, description, metadata}` copied from `versions.latest`
   (changed env vars or `rai_config`) creates a version in seconds with the same
@@ -126,12 +148,13 @@ demo (use case 3), follow `03-egress-guardrail/README.md`.
 
 ## Local-only files (not in git)
 
-`.azure/`, `02-travel-multi-agent/.azure/`, `03-egress-guardrail/.azure/` and
-`04-agent-governance/.azure/` (azd environments), `02-travel-multi-agent/media/capture/node_modules`,
+`.azure/`, `02-travel-multi-agent/.azure/`, `03-egress-guardrail/.azure/`,
+`04-agent-governance/.azure/` and `05-private-mcp-tool/.azure/` (azd environments), `02-travel-multi-agent/media/capture/node_modules`,
 `.edge-profile/` and `.narration/`. Recreate the use-case environments with
 `02-travel-multi-agent/scripts/init-demo-env.ps1`,
-`03-egress-guardrail/scripts/init-env.ps1` and
-`04-agent-governance/scripts/init-env.ps1` if they're missing.
+`03-egress-guardrail/scripts/init-env.ps1`,
+`04-agent-governance/scripts/init-env.ps1` and
+`05-private-mcp-tool/scripts/init-env.ps1` if they're missing.
 
 ## Possible next steps
 

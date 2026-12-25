@@ -1,0 +1,18 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+[project]
+name = "order-assistant"
+version = "0.1.0"
+description = "Agent Framework hosted agent that calls a private MCP tool over the AKS network, under a Foundry egress allow-list."
+requires-python = ">=3.13"
+dependencies = [
+    "agent-framework-core",
+    "agent-framework-foundry",
+    "agent-framework-foundry-hosting>=1.0.0b261002",
+    "agent-framework-openai",
+    "azure-identity",
+    "debugpy",
+    "httpx",
+    "python-dotenv",
+]

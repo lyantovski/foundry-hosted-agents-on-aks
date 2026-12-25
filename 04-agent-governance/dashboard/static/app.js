@@ -40,8 +40,10 @@ function setBusy(on, label) {
 function statusText() {
   if (!state) return "";
   const a = state.agent, c = state.cluster || {};
+  const host = state.runtime_host === "in-cluster" ? "dashboard in AKS (managed identity)" : "dashboard local (az login)";
   return `<b>${esc(a.name)}</b> v${esc(a.version)} · ${esc(a.status)}<br>` +
-    `AKS ${esc(c.name || "")} ${esc(c.power || c.error || "")} · ${state.pods.filter((p) => !p.error).length} sandbox pod(s)`;
+    `AKS ${esc(c.name || "")} ${esc(c.power || c.error || "")} · ${state.pods.filter((p) => !p.error).length} sandbox pod(s)` +
+    `<br><span class="hint">${host}</span>`;
 }
 
 async function load() {
@@ -87,10 +89,19 @@ function renderLayers() {
   const agtDot = $("#layer-agt .dot"), egDot = $("#layer-egress .dot");
   agtDot.className = "dot " + ({ enforce: "on", audit: "audit", off: "off" }[c.governance_mode]);
   egDot.className = "dot " + ({ Enforced: "on", Audit: "audit", Off: "off" }[c.egress_mode]);
+  renderArch(c);
   const p = state.egress_policy;
   $("#policy-name").textContent = p.name;
   $("#policy-rules").innerHTML = p.rules.map((r) => `${esc(r.action)} <code>${esc(r.host)}</code>`).join(", ") +
     ` · default ${esc(p.default_action)}`;
+}
+
+function renderArch(c) {
+  const cls = (el, on) => { const e = $(el); if (e) e.setAttribute("class", e.getAttribute("class").replace(/ (on|audit|off|deny)\b/g, "") + " " + on); };
+  cls("#arch-agt", { enforce: "on", audit: "audit", off: "off" }[c.governance_mode]);
+  cls("#arch-proxy", { Enforced: "on", Audit: "audit", Off: "off" }[c.egress_mode]);
+  cls("#arch-cnn-link", { Enforced: "deny", Audit: "audit", Off: "on" }[c.egress_mode]);
+  $("#arch-proxy-mode").textContent = c.egress_mode === "Off" ? "detached (no proxy)" : c.egress_mode;
 }
 
 function lastRun(id) {

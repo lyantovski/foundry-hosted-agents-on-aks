@@ -13,9 +13,10 @@ PUTs it on the Foundry account with the 2026-09-01 API. Then stores the
 policy's resource ID in the azd environment as GOV_RAI_POLICY_ID, which
 azure.yaml attaches to the agent.
 
-Running sandboxes don't reload a changed policy. After changing the mode or
-rules, run 'azd deploy' to create a new agent version, then run the test again
-(it starts a new session).
+A sandbox reads the policy when its session starts and keeps it. After changing
+the mode or rules, use a new session (the test scripts start one; delete old
+sessions with delete-sessions.ps1). Run deploy.ps1 only to attach the policy
+the first time or to attach a different one.
 #>
 [CmdletBinding()]
 param(
@@ -79,4 +80,4 @@ foreach ($rule in $saved.rules) {
 
 azd env set GOV_RAI_POLICY_ID $policyId --cwd $projectDir @envArgs | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "azd env set GOV_RAI_POLICY_ID failed." }
-Write-Host "Set GOV_RAI_POLICY_ID. Run 'azd deploy' so a new agent version uses this policy."
+Write-Host "Set GOV_RAI_POLICY_ID. First time: run ./scripts/deploy.ps1 to attach it. After that, changes apply to new sessions."

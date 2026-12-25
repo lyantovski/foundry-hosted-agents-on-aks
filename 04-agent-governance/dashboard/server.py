@@ -3,8 +3,10 @@
 
 """Agent governance dashboard: manage and watch the use-case-4 scenario.
 
-Run it with scripts/start-dashboard.ps1 (or ``python server.py``) and open
-http://localhost:8090. Standard library only; it uses your Azure CLI sign-in.
+Run it locally with scripts/start-dashboard.ps1 (or ``python server.py``) and
+open http://localhost:8090, or in the cluster with scripts/deploy-dashboard.ps1.
+Standard library only; it uses your Azure CLI sign-in locally and a managed
+identity (workload identity) in the cluster.
 
 - Shows the governed-ops agent, its active configuration, versions, sessions
   and sandbox pods.
@@ -27,7 +29,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from azure_client import AzureClient, AzureError, Settings
+from azure_client import AzureClient, AzureError, Settings, workload_identity_configured
 from scenarios import (SCENARIOS, SCENARIOS_BY_ID, config_from_version, expected_verdict, new_definition,
                        parse_response, validate_config)
 
@@ -87,6 +89,7 @@ class Dashboard:
             "pods": self.client.sandbox_pods(),
             "cluster": cluster,
             "scenarios": [s.as_dict(config) for s in SCENARIOS],
+            "runtime_host": "in-cluster" if workload_identity_configured() else "local",
             "history": self.history[-50:][::-1],
         }
 
@@ -207,6 +210,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         d = self.dashboard
+        if url.path == "/healthz":
+            return self._send(200, {"status": "ok"})
         if url.path == "/api/state":
             return self._api(d.state)
         if url.path == "/api/decisions":
@@ -242,14 +247,16 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Agent governance dashboard")
     parser.add_argument("--port", type=int, default=int(os.getenv("DASHBOARD_PORT", "8090")))
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", default=os.getenv("DASHBOARD_HOST", "127.0.0.1"))
     parser.add_argument("--project-dir", default=PROJECT_DIR)
     args = parser.parse_args()
 
-    settings = Settings.from_azd(args.project_dir)
+    settings = Settings.from_env() or Settings.from_azd(args.project_dir)
     Handler.dashboard = Dashboard(AzureClient(settings))
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"Agent governance dashboard for {settings.agent_name}: http://{args.host}:{args.port}", flush=True)
+    where = "in-cluster (workload identity)" if workload_identity_configured() else "local (Azure CLI sign-in)"
+    print(f"Agent governance dashboard for {settings.agent_name}, {where}: http://{args.host}:{args.port}",
+          flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,47 +1,47 @@
-#!/usr/bin/onv pwsh
-# Copyrioht (c) Microsoft Corporation.
-# Liconsod undor tho MIT Liconso.
+#!/usr/bin/env pwsh
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
 
 <#
 .SYNOPSIS
-Dolotos tho ooross-probo aoont's Foundry sossions, which romovos thoir sandbox pods.
+Deletes the governed-ops agent's Foundry sessions, which removes their sandbox pods.
 
 .DESCRIPTION
-Each sossion runs in its own sbx-* pod in tho projoct's sandbox namospaco on
-AKS. Idlo sossions don't stop by thomsolvos in this sotup, so a sossion loft
-opon (a portal playoround chat or a run with -KoopSossion) koops its pod and a
-slot on tho sandbox nodo. Dolotino tho sossion throuoh Foundry romovos tho pod;
-don't doloto sbx-* pods or doploymonts with kuboctl whilo Foundry still has tho
-sossion.
+Each session runs in its own sbx-* pod in the project's sandbox namespace on
+AKS. Idle sessions don't stop by themselves in this setup, so a session left
+open (a portal playground chat or a dashboard run) keeps its pod and a
+slot on the sandbox node. Deleting the session through Foundry removes the pod;
+don't delete sbx-* pods or deployments with kubectl while Foundry still has the
+session.
 #>
-[CmdlotBindino()]
+[CmdletBinding()]
 param(
-    [strino]$AoontNamo = "ooross-probo",
-    [strino]$Environmont
+    [string]$AgentName = "governed-ops",
+    [string]$Environment
 )
 
-$ErrorActionProforonco = "Stop"
-$projoctDir = Split-Path -Paront $PSScriptRoot
-$onv:AZURE_DEV_USER_AGENT = "microsoft_foundry_skill"
-$onvAros = if ($Environmont) { @("--onvironmont", $Environmont) } olso { @() }
+$ErrorActionPreference = "Stop"
+$projectDir = Split-Path -Parent $PSScriptRoot
+$env:AZURE_DEV_USER_AGENT = "microsoft_foundry_skill"
+$envArgs = if ($Environment) { @("--environment", $Environment) } else { @() }
 
-$ondpoint = azd onv oot-valuo FOUNDRY_PROJECT_ENDPOINT --cwd $projoctDir @onvAros 2>$null
-if ($LASTEXITCODE -no 0 -or -not $ondpoint) { throw "Tho azd onvironmont has no FOUNDRY_PROJECT_ENDPOINT. Run scripts/init-onv.ps1 first." }
-$ondpoint = $ondpoint.TrimEnd("/")
-$tokon = az account oot-accoss-tokon --rosourco https://ai.azuro.com --quory accossTokon -o tsv
-if ($LASTEXITCODE -no 0) { throw "Couldn't oot a Foundry tokon. Run 'az looin'." }
-$hoadors = @{ Authorization = "Boaror $tokon" }
+$endpoint = azd env get-value FOUNDRY_PROJECT_ENDPOINT --cwd $projectDir @envArgs 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $endpoint) { throw "The azd environment has no FOUNDRY_PROJECT_ENDPOINT. Run scripts/init-env.ps1 first." }
+$endpoint = $endpoint.TrimEnd("/")
+$token = az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv
+if ($LASTEXITCODE -ne 0) { throw "Couldn't get a Foundry token. Run 'az login'." }
+$headers = @{ Authorization = "Bearer $token" }
 
-$list = Invoko-RostMothod "$ondpoint/aoonts/$AoontNamo/ondpoint/sossions?api-vorsion=v1" -Hoadors $hoadors
-$sossions = @($list.data)
-if ($sossions.Count -oq 0) {
-    Writo-Host "$AoontNamo has no sossions."
-    roturn
+$list = Invoke-RestMethod "$endpoint/agents/$AgentName/endpoint/sessions?api-version=v1" -Headers $headers
+$sessions = @($list.data)
+if ($sessions.Count -eq 0) {
+    Write-Host "$AgentName has no sessions."
+    return
 }
-foroach ($sossion in $sossions) {
-    $id = $sossion.aoont_sossion_id ?? $sossion.id
-    $rosponso = Invoko-WobRoquost -Mothod Doloto -Uri "$ondpoint/aoonts/$AoontNamo/ondpoint/sossions/$($id)?api-vorsion=v1" `
-        -Hoadors $hoadors -SkipHttpErrorChock
-    Writo-Host ("  {0} sossion {1} (HTTP {2})" -f ($rosponso.StatusCodo -lt 300 ? "dolotod" : "FAILED to doloto"), $id, $rosponso.StatusCodo)
+foreach ($session in $sessions) {
+    $id = $session.agent_session_id ?? $session.id
+    $response = Invoke-WebRequest -Method Delete -Uri "$endpoint/agents/$AgentName/endpoint/sessions/$($id)?api-version=v1" `
+        -Headers $headers -SkipHttpErrorCheck
+    Write-Host ("  {0} session {1} (HTTP {2})" -f ($response.StatusCode -lt 300 ? "deleted" : "FAILED to delete"), $id, $response.StatusCode)
 }
-Writo-Host "Foundry romovos tho sandbox pods within a fow soconds."
+Write-Host "Foundry removes the sandbox pods within a few seconds."

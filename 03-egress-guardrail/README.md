@@ -1,6 +1,6 @@
 # Network egress guardrail test
 
-> **Use case 3 of 3** in this repository. Deploy [use case 1](../README.md)
+> **Use case 3 of 5** in this repository. Deploy [use case 1](../README.md)
 > (the single-agent sample at the repository root) first; it provisions the
 > Foundry project and AKS connection this demo reuses. Use case 2 is the
 > [travel multi-agent flow](../02-travel-multi-agent/README.md).
@@ -40,6 +40,12 @@ registry and AKS cluster that the root sample (use case 1) provisioned.
 - [Clean up](#clean-up)
 
 ## How it works
+
+![Architecture: run-egress-test.ps1 calls Foundry, which runs egress-probe in a Kata sandbox pod on AKS; foundry-egress-proxy applies the RAI policy: fox.com allowed, cnn.com denied in Enforced mode or logged in Audit, anything else allowed by default; decisions go to Application Insights and the Foundry trace](media/00-architecture.png)
+
+The diagram's source is [`media/architecture.svg`](media/architecture.svg).
+This use case has no dashboard; the scripts and the Foundry portal show the
+results.
 
 ```
 run-egress-test.ps1 ─► Foundry Responses endpoint ─► egress-probe sandbox pod (AKS)
@@ -82,7 +88,7 @@ run-egress-test.ps1 ─► Foundry Responses endpoint ─► egress-probe sandbo
 | `agents/egress-probe/` | Agent code (`main.py`, `probe.py`), Dockerfile, dependencies |
 | `policy/egress-policy.json` | Egress rules, mode and default action |
 | `scripts/` | Setup, policy, deploy, roles, test, evidence and session cleanup scripts (PowerShell 7) |
-| `media/` | Foundry portal screenshots used in this README |
+| `media/` | The architecture diagram (`architecture.svg` and its PNG) and the Foundry portal screenshots used in this README |
 
 ## About the RAI policy (the guardrail)
 
@@ -197,20 +203,25 @@ session (each `run-egress-test.ps1` run does).
 > the agent version can still deploy and report `active`, but no guardrail
 > is applied. Always check with step 2 and a test run.
 
-### Changing the policy requires a redeploy
+### Changing the policy needs a new session, not a redeploy
 
-The agent version holds only the policy's ID, and a running sandbox doesn't
-reload the policy. So after you change the rules or the mode:
+The agent version holds only the policy's ID. A sandbox reads the policy when
+its session starts and keeps it, so after you change the rules or the mode:
 
 1. Update the policy: `./scripts/set-egress-policy.ps1` (or manual step 1).
-2. Deploy a new agent version: `./scripts/deploy.ps1`.
-3. Use a **new session**. `run-egress-test.ps1` starts one every run; in the
-   portal playground, start a new chat.
+2. Use a **new session**. `run-egress-test.ps1` starts one every run; in the
+   portal playground, start a new chat. Sessions that were already running
+   keep the old rules until you delete them (`./scripts/delete-sessions.ps1`).
+
+A new agent version (`./scripts/deploy.ps1`) is only needed to attach a
+different policy, or for code changes. This was verified in
+[use case 5](../05-private-mcp-tool/README.md): switching the mode from
+Enforced to Audit took effect in the next session with no new version.
 
 | You change | Run |
 |---|---|
-| Egress rules, mode or default action | `set-egress-policy.ps1`, then `deploy.ps1` |
-| Agent code or `EGRESS_TEST_URLS` | `deploy.ps1` |
+| Egress rules, mode or default action | `set-egress-policy.ps1`, then test in a new session |
+| Which policy is attached, agent code or `EGRESS_TEST_URLS` | `deploy.ps1` |
 | Nothing, just test again | `run-egress-test.ps1` |
 
 ### Docs
@@ -319,11 +330,11 @@ Allow          GET fox.com         allow-fox-apex       Audit
 
 ```powershell
 ./scripts/set-egress-policy.ps1 -Mode Enforced
-./scripts/deploy.ps1
 ```
 
-The redeploy creates a new agent version. It's needed because running
-sandboxes don't reload a changed policy.
+No redeploy is needed: the next run starts a new session, which reads the
+updated policy. (Running `./scripts/deploy.ps1` as well also works; it just
+creates an extra agent version.)
 
 ### Step 6: Run the test again
 

@@ -3,7 +3,7 @@ Licensed under the MIT License. -->
 
 # Demo: travel concierge team on BYO AKS
 
-> **Use case 2 of 3** in this repository. Deploy [use case 1](../README.md)
+> **Use case 2 of 5** in this repository. Deploy [use case 1](../README.md)
 > (the single-agent sample at the repository root) first; it provisions the
 > Foundry project and AKS connection this demo reuses. Use case 3 is the
 > [egress guardrail demo](../03-egress-guardrail/README.md).
@@ -35,6 +35,25 @@ forwards the platform's `x-agent-foundry-call-id` header, which Foundry needs
 to resolve the caller of an agent-to-agent request, and reuses one specialist
 session per conversation to keep follow-up calls warm.
 
+## Architecture
+
+![Architecture: the browser reaches the dashboard pod by port-forward; the dashboard calls Foundry Agent Service, which runs travel-concierge in a Kata sandbox pod; the concierge calls each specialist through Foundry, so each runs in its own sandbox; every agent calls gpt-oss-120b with its own identity](media/images/00-architecture.png)
+
+- **Dashboard pod** (namespace `travel-demo`): reached with `kubectl
+  port-forward`. Its workload identity calls the agents' Foundry Responses
+  endpoints with Entra ID and reads Azure Resource Manager and the Kubernetes
+  API (read-only ClusterRole).
+- **Foundry Agent Service** holds the four agents, their versions, agent
+  identities and sessions, and schedules one Kata VM **sandbox pod** per
+  session on the AKS sandbox node pool.
+- **Agent-to-agent:** the concierge's `ask_*` tools call each specialist back
+  through Foundry (forwarding `x-agent-foundry-call-id`), so every specialist
+  runs in its own sandbox with its own identity.
+- **Model:** each agent calls `gpt-oss-120b` with its own identity. Traces go
+  to Application Insights.
+
+The dashboard shows the same diagram on its **Overview** tab. In text form:
+
 ```text
 Browser ──port-forward──► dashboard pod (travel-demo namespace, workload identity)
                                │ Foundry data plane, ARM and Kubernetes API
@@ -51,7 +70,8 @@ Browser ──port-forward──► dashboard pod (travel-demo namespace, worklo
 ## What the dashboard shows
 
 - **Overview**: live counts of agents, sessions, sandbox pods and nodes; the
-  request path from client to Foundry, AKS and the model; and the agent team.
+  request path from client to Foundry, AKS and the model; the agent team; and
+  the [architecture diagram](#architecture).
 - **Agents**: every hosted agent in the project, with version, status, image,
   CPU and memory, agent identity, environment, endpoint, recent sessions and a
   link to the agent in the Foundry portal.

@@ -204,3 +204,19 @@ body, .card, .kpi, .box, .tabs, .msg { transition: background-color .2s, border-
 .md-table table { font-size: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .md-table th { background: var(--fact); }
 .md-table td, .md-table th { padding: 6px 10px; }
+
+/* Architecture diagram (Overview) */
+#arch-svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+#arch-svg .a-box { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.5; }
+#arch-svg .a-foundry { fill: var(--foundry-bg); stroke: var(--foundry-line); }
+#arch-svg .a-model { fill: var(--model-bg); stroke: var(--model-line); }
+#arch-svg .a-orch { fill: var(--orch-bg); stroke: var(--foundry-line); }
+#arch-svg .a-spec { fill: var(--spec-bg); stroke: var(--aks-line); }
+#arch-svg .a-zone { fill: none; stroke: var(--line-strong); stroke-dasharray: 6 4; }
+#arch-svg .a-pool { fill: var(--aks-bg); stroke: var(--aks-line); }
+#arch-svg .a-t { fill: var(--ink); font: 600 13px "Segoe UI", system-ui, sans-serif; }
+#arch-svg .a-s { fill: var(--muted); font: 11.5px "Segoe UI", system-ui, sans-serif; }
+#arch-svg .a-z { fill: var(--muted); font: 600 12px "Segoe UI", system-ui, sans-serif; }
+#arch-svg .a-ln { stroke: var(--muted); stroke-width: 1.8; fill: none; }
+#arch-svg .a-dash { stroke: var(--brand); stroke-dasharray: 5 4; }
+#arch-svg .arch-head { fill: var(--muted); }
